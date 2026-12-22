@@ -1,0 +1,50 @@
+name: Bottery
+options:
+  deploymentTarget:
+    macOS: '14.0'
+settings:
+  base:
+    SWIFT_VERSION: '6.0'
+    OTHER_SWIFT_FLAGS: $(inherited) -package-name Bottery
+targets:
+  Quota:
+    type: library.static
+    platform: macOS
+    sources: [Sources/Quota]
+    settings:
+      SKIP_INSTALL: YES
+      DEFINES_MODULE: YES
+  Bottery:
+    type: application
+    platform: macOS
+    sources:
+      - Sources/Bottery
+      - path: .build/Bottery.icns
+        buildPhase: resources
+      - path: Distribution/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    dependencies:
+      - target: Quota
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: nu.4z.bottery
+      MARKETING_VERSION: 0.1.0
+      CURRENT_PROJECT_VERSION: 1
+      ENABLE_HARDENED_RUNTIME: YES
+      ENABLE_APP_SANDBOX: YES
+      CODE_SIGN_ENTITLEMENTS: Distribution/Bottery.entitlements
+    info:
+      path: .build/Info.plist
+      properties:
+        CFBundleIconFile: Bottery
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        LSApplicationCategoryType: public.app-category.utilities
+        LSUIElement: true
+schemes:
+  Bottery:
+    build:
+      targets:
+        Bottery: all
+    archive:
+      config: Release

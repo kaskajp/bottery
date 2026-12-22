@@ -1,0 +1,19 @@
+name: Bottery
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6
+      - run: swift test
+      - run: brew install imagemagick xcodegen
+      - run: scripts/package.sh
+      - run: scripts/archive.sh
