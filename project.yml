@@ -19,7 +19,7 @@ targets:
     platform: macOS
     sources:
       - Sources/Bottery
-      - path: .build/Bottery.icns
+      - path: assets/Bottery.icns
         buildPhase: resources
       - path: Distribution/PrivacyInfo.xcprivacy
         buildPhase: resources

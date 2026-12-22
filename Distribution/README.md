@@ -4,14 +4,14 @@ The sandboxed macOS archive is for compatibility testing. Distribution is blocke
 
 ## Create a local archive
 
-Use full Xcode, XcodeGen and ImageMagick. From the repository root, run
+Use full Xcode and XcodeGen. From the repository root, run
 
 ```sh
-brew install xcodegen imagemagick
+brew install xcodegen
 scripts/archive.sh
 ```
 
-The script generates the icon and Xcode project, archives the Release scheme for macOS, and checks the signature, sandbox entitlement, icon and privacy manifest. The local archive at `dist/Bottery.xcarchive` uses ad hoc signing. No team credentials, upload or registration are needed. Edit [project.yml](../project.yml) to change the project. XcodeGen replaces local project edits.
+The script generates the Xcode project, archives the Release scheme for macOS, and checks the signature, sandbox entitlement, bundled icon and privacy manifest. The local archive at `dist/Bottery.xcarchive` uses ad hoc signing. No team credentials, upload or registration are needed. Edit [project.yml](../project.yml) to change the project. XcodeGen replaces local project edits.
 
 ## Provider compatibility
 

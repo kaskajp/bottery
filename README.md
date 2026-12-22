@@ -10,10 +10,9 @@ Click the robot for each account’s limits and reset countdowns. Pin your work 
 
 ## Build from source
 
-You need macOS 14 or later, Xcode with Swift 6, and ImageMagick for the app icon. On a Mac with Homebrew, run the following from the repository root.
+You need macOS 14 or later and Xcode with Swift 6. Run these commands from the repository root.
 
 ```sh
-brew install imagemagick
 swift test
 scripts/package.sh
 open dist/Bottery.app

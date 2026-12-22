@@ -7,8 +7,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 # Replacing the inode keeps a running copy's signed pages intact.
 cp "$(swift build -c release --show-bin-path)/Bottery" "$app/Contents/MacOS/Bottery.next"
 mv -f "$app/Contents/MacOS/Bottery.next" "$app/Contents/MacOS/Bottery"
-scripts/icon.sh
-cp .build/Bottery.icns "$app/Contents/Resources/"
+cp assets/Bottery.icns "$app/Contents/Resources/"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
