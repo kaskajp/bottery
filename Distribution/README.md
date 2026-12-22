@@ -1,6 +1,6 @@
 # TestFlight preparation
 
-The sandboxed macOS archive is for compatibility testing. Distribution is blocked until the provider integrations work inside the sandbox.
+The sandboxed macOS archive is for local compatibility testing. Hold TestFlight until testers can connect Claude Code and Codex accounts and get automatic updates without running a separate exporter.
 
 ## Create a local archive
 
@@ -11,16 +11,25 @@ brew install xcodegen
 scripts/archive.sh
 ```
 
-The script generates the Xcode project, archives the Release scheme for macOS, and checks the signature, sandbox entitlement, bundled icon and privacy manifest. The local archive at `dist/Bottery.xcarchive` uses ad hoc signing. No team credentials, upload or registration are needed. Edit [project.yml](../project.yml) to change the project. XcodeGen replaces local project edits.
+The script generates the Xcode project, archives the Release scheme for macOS, and checks the signature, sandbox and file entitlements, bundled icon and privacy manifest. The local archive at `dist/Bottery.xcarchive` uses ad hoc signing. No team credentials, upload or registration are needed. Edit [project.yml](../project.yml) to change the project. XcodeGen replaces local project edits.
+
+## Check saved file access
+
+The archive uses read-only, app-scoped bookmarks for JSON files. It stores each bookmark with its account in preferences. The regular Swift package build continues to accept typed paths.
+
+1. Quit any running copy of Bottery. Open `dist/Bottery.xcarchive/Products/Applications/Bottery.app` and add a [sample account](../README.md#try-a-sample-account) using **Browse**.
+2. Quit and reopen the same build. Check the sample’s daily and weekly values, then rename the file, refresh and check the path in **Manage accounts**.
+3. Replace the file with updated values at the same path. Refresh and verify that the values change. Confirm an expired file stops contributing to the averages.
+4. With the file unavailable, verify that Bottery prompts for access. Use **Browse** on the existing account to select a replacement and verify that a pinned account stays pinned.
 
 ## Provider compatibility
 
-Bottery launches user-installed executables and discovers profiles outside the app container. In a local probe with these entitlements, Codex and Claude Code both failed to launch, even though both ran outside the sandbox. Access to a user-selected folder alone does not grant permission to execute its programs. See [Apple’s sandbox file access guide](https://developer.apple.com/documentation/security/accessing-files-from-the-macos-app-sandbox).
+The regular build launches the [Codex app server](https://developers.openai.com/codex/app-server/) and Claude Code’s `/usage` command. Both executables failed to launch in a local sandbox probe. A bookmark restores [access to a selected file](https://developer.apple.com/documentation/security/accessing-files-from-the-macos-app-sandbox). It does not solve executable access or provider authentication. The [Claude status line](https://code.claude.com/docs/en/statusline) supplies readings during interactive sessions and cannot cover idle periods on its own.
 
 Before inviting testers, verify all of the following with a signed, sandboxed build.
 
 - Choose a supported provider integration that works without launching external CLI installations. Test separate sign-ins, refresh, expiration and reset handling for both providers.
-- Persist user-approved file access with security-scoped bookmarks. Verify access after quitting and reopening, including moved folders, revoked grants and custom JSON files.
+- Repeat the saved file checks above with the distribution identity and verify recovery from a revoked grant.
 - Check the optional status line workflow, including shared settings and restoration. Only present integrations that work in the distributed build.
 - Review entitlement scope, privacy declarations and required reasons against the final implementation. Keep tester data out of public issue reports.
 

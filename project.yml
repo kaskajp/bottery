@@ -31,6 +31,7 @@ targets:
       CURRENT_PROJECT_VERSION: 1
       ENABLE_HARDENED_RUNTIME: YES
       ENABLE_APP_SANDBOX: YES
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) BOTTERY_SANDBOX
       CODE_SIGN_ENTITLEMENTS: Distribution/Bottery.entitlements
     info:
       path: .build/Info.plist

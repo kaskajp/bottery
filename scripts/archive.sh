@@ -14,5 +14,7 @@ codesign --verify --strict "$app"
 plutil -lint "$app/Contents/Resources/PrivacyInfo.xcprivacy"
 cmp assets/Bottery.icns "$app/Contents/Resources/Bottery.icns"
 codesign -d --entitlements - --xml "$app" > .build/archive.entitlements
-test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' .build/archive.entitlements)" = true
+for capability in app-sandbox files.user-selected.read-only files.bookmarks.app-scope; do
+    test "$(/usr/libexec/PlistBuddy -c "Print :com.apple.security.$capability" .build/archive.entitlements)" = true
+done
 echo "Local sandboxed archive created at $archive"

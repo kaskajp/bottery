@@ -19,12 +19,20 @@ struct Account: Codable, Identifiable, Equatable, Sendable {
     var path: String
     var claudeEnabled: Bool?
     var claudeAutoRefresh: Bool?
+    var fileBookmark: Data?
     var url: URL {
         URL(fileURLWithPath: (path as NSString).expandingTildeInPath).standardizedFileURL.resolvingSymlinksInPath()
     }
     var claude: Claude { Claude(directory: url) }
     var capturingClaude: Bool { provider == .claude && claudeEnabled != false && claude.connected }
     var pollsClaude: Bool { provider == .claude && claudeAutoRefresh == true }
+    var hasValidLocation: Bool {
+        if provider == .custom, fileBookmark != nil { return true }
+        guard path.hasPrefix("/") || path.hasPrefix("~/") else { return false }
+        var directory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: url.path, isDirectory: &directory)
+            && directory.boolValue == (provider != .custom)
+    }
 
     static func saved() throws -> [Account]? {
         guard let data = UserDefaults.standard.data(forKey: "accounts") else { return nil }
@@ -35,9 +43,9 @@ struct Account: Codable, Identifiable, Equatable, Sendable {
         accounts.contains { $0.id != id && $0.capturingClaude && claude.sharesSettings(with: $0.claude) }
     }
 
-    func read(previous: Reading?, poll: Bool) async throws -> Reading {
+    mutating func read(previous: Reading?, poll: Bool) async throws -> Reading {
         if provider == .codex { return try await Codex.read(home: url).current(at: Date()) }
-        if provider == .custom { return try readFile(url).current(at: Date()) }
+        if provider == .custom { return try readUsageFile().current(at: Date()) }
         if !pollsClaude { return try statusLineReading().claudeSnapshot(at: Date()) }
 
         if poll {
@@ -51,6 +59,18 @@ struct Account: Codable, Identifiable, Equatable, Sendable {
         return try latest.claudeSnapshot(at: Date())
     }
 
+    private mutating func readUsageFile() throws -> Reading {
+        #if BOTTERY_SANDBOX
+        guard let fileBookmark else { throw UsageFile.AccessError.chooseAgain }
+        let file = try UsageFile(bookmark: fileBookmark)
+        path = file.path
+        self.fileBookmark = file.bookmark
+        return file.reading
+        #else
+        return try UsageFile.read(url)
+        #endif
+    }
+
     private func cachedClaude(_ previous: Reading?) -> Reading? {
         guard let feed = try? statusLineReading() else { return previous }
         if let previous, previous.updated >= feed.updated { return previous }
@@ -60,13 +80,7 @@ struct Account: Codable, Identifiable, Equatable, Sendable {
     private func statusLineReading() throws -> Reading {
         guard capturingClaude else { throw ReadingError.claudeDisabled }
         guard FileManager.default.fileExists(atPath: claude.feed.path) else { throw ReadingError.waiting }
-        return try readFile(claude.feed)
-    }
-
-    private func readFile(_ file: URL) throws -> Reading {
-        guard let date = try file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-        else { throw ReadingError.invalid }
-        return try Reading.file(Data(contentsOf: file), at: date)
+        return try UsageFile.read(claude.feed)
     }
 }
 
@@ -139,8 +153,12 @@ final class Monitor: ObservableObject {
         return balanceLabel() + (partial ? "*" : "")
     }
 
-    func save(_ newAccounts: [Account]) throws {
+    private func persist(_ newAccounts: [Account]) throws {
         UserDefaults.standard.set(try JSONEncoder().encode(newAccounts), forKey: "accounts")
+    }
+
+    func save(_ newAccounts: [Account]) throws {
+        try persist(newAccounts)
         let unchanged = Set(newAccounts.filter { accounts.contains($0) }.map(\.id))
         readings = readings.filter { unchanged.contains($0.key) }
         errors = errors.filter { unchanged.contains($0.key) }
@@ -178,7 +196,7 @@ final class Monitor: ObservableObject {
         let now = Date()
         let poll = force || now.timeIntervalSince(lastPoll) >= 300
         if poll { lastPoll = now }
-        await withTaskGroup(of: (Account, Result<Reading, Error>).self) { group in
+        await withTaskGroup(of: (source: Account, updated: Account, result: Result<Reading, Error>).self) { group in
             for account in accounts {
                 let previous = readings[account.id]
                 if account.provider == .codex, !poll {
@@ -186,17 +204,25 @@ final class Monitor: ObservableObject {
                 }
                 let reset = previous?.windows.contains { ($0.reset ?? .distantFuture) <= now } == true
                 group.addTask {
-                    do { return (account, .success(try await account.read(previous: previous, poll: poll || reset))) }
-                    catch { return (account, .failure(error)) }
+                    var updated = account
+                    do {
+                        let reading = try await updated.read(previous: previous, poll: poll || reset)
+                        return (account, updated, .success(reading))
+                    } catch { return (account, updated, .failure(error)) }
                 }
             }
-            for await (account, result) in group {
-                guard accounts.contains(account) else { continue }
-                switch result {
-                case .success(let reading):
-                    readings[account.id] = reading
+            for await (account, updated, result) in group {
+                guard let index = accounts.firstIndex(of: account) else { continue }
+                do {
+                    if updated != account {
+                        var saved = accounts
+                        saved[index] = updated
+                        try persist(saved)
+                        accounts = saved
+                    }
+                    readings[account.id] = try result.get()
                     errors[account.id] = nil
-                case .failure(let error):
+                } catch {
                     if account.pollsClaude, error as? ReadingError == .waiting, errors[account.id] != nil { continue }
                     readings[account.id] = nil
                     errors[account.id] = error.localizedDescription

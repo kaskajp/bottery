@@ -20,6 +20,10 @@ struct Accounts: View {
                                 Text(account.path).font(.caption).lineLimit(1).truncationMode(.middle).help(account.path)
                             }
                             Spacer()
+                            if account.provider == .custom {
+                                Button("Browse…") { choose(for: account) }
+                                    .help("Choose the usage file again")
+                            }
                             if account.provider == .claude {
                                 Menu("Options") {
                                     Button(account.pollsClaude ? "Turn off automatic refresh" : "Turn on automatic refresh") {
@@ -45,6 +49,7 @@ struct Accounts: View {
             }.labelsHidden().pickerStyle(.segmented)
                 .onChange(of: draft.provider) { _, provider in
                     draft.path = provider.location
+                    draft.fileBookmark = nil
                     clearSearch()
                 }
             TextField("Account label", text: $draft.name)
@@ -78,7 +83,11 @@ struct Accounts: View {
             TextField("Profile path", text: Binding(get: { draft.path }, set: {
                 clearSearch()
                 draft.path = $0
+                draft.fileBookmark = nil
             })).help(draft.path)
+            #if BOTTERY_SANDBOX
+            .disabled(draft.provider == .custom)
+            #endif
             if draft.provider != .custom {
                 Button(searching ? "Finding…" : "Find") {
                     clearSearch()
@@ -126,29 +135,47 @@ struct Accounts: View {
         draft.path = first
     }
 
-    private func choose() {
+    private func choose(for existing: Account? = nil) {
+        var selection = existing ?? draft
         let panel = NSOpenPanel()
         panel.showsHiddenFiles = true
-        panel.canChooseDirectories = draft.provider != .custom
-        panel.canChooseFiles = draft.provider == .custom
-        if panel.runModal() == .OK, let file = panel.url {
-            clearSearch()
-            draft.path = file.path
-        }
+        panel.canChooseDirectories = selection.provider != .custom
+        panel.canChooseFiles = selection.provider == .custom
+        guard panel.runModal() == .OK, let file = panel.url else { return }
+        defer { file.stopAccessingSecurityScopedResource() }
+        clearSearch()
+        selection.path = file.standardizedFileURL.resolvingSymlinksInPath().path
+        do {
+            #if BOTTERY_SANDBOX
+            if selection.provider == .custom {
+                selection.fileBookmark = try UsageFile.bookmark(for: file)
+            }
+            #endif
+            guard let existing else {
+                draft = selection
+                return
+            }
+            guard let index = monitor.accounts.firstIndex(where: { $0.id == existing.id }),
+                  !isDuplicate(selection) else { return }
+            var updated = monitor.accounts
+            updated[index] = selection
+            try monitor.save(updated)
+        } catch { message = error.localizedDescription }
+    }
+
+    private func isDuplicate(_ selection: Account) -> Bool {
+        guard monitor.accounts.contains(where: { $0.id != selection.id && $0.url.path == selection.url.path })
+        else { return false }
+        message = "This profile is already connected."
+        return true
     }
 
     private func add() {
-        var directory: ObjCBool = false
-        guard draft.path.hasPrefix("/") || draft.path.hasPrefix("~/"),
-              FileManager.default.fileExists(atPath: draft.url.path, isDirectory: &directory),
-              directory.boolValue == (draft.provider != .custom) else {
+        guard draft.hasValidLocation else {
             message = "Choose an existing profile folder or usage file."
             return
         }
-        guard !monitor.accounts.contains(where: { $0.url == draft.url }) else {
-            message = "This profile is already connected."
-            return
-        }
+        guard !isDuplicate(draft) else { return }
         do {
             draft.claudeEnabled = draft.provider == .claude ? false : nil
             draft.claudeAutoRefresh = draft.provider == .claude ? true : nil

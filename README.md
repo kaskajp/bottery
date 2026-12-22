@@ -6,19 +6,25 @@ See how much Claude Code and ChatGPT Codex usage you have left, right in the Mac
 
 Click the robot for each account’s limits and reset countdowns. Pin your work account, your weekly allowance or the overall balance. Bottery reads the windows your providers report, including five-hour, daily and weekly limits when available.
 
-**[Try the interactive demo](https://bottery.4z.nu/#demo)** · [Build from source](#build-from-source) · [Connect accounts](#connect-accounts) · [Privacy](#privacy)
+**[Try the interactive demo](https://bottery.4z.nu/#demo)** · [Build from source](#build-from-source) · [Connect accounts](#connect-accounts) · [Privacy](#privacy) · [Contribute](CONTRIBUTING.md)
 
 ## Build from source
 
-You need macOS 14 or later and Xcode with Swift 6. Run these commands from the repository root.
+You need macOS 14 or later and Xcode with Swift 6. The app has no third-party Swift dependencies.
 
 ```sh
+git clone https://github.com/kaskajp/bottery.git
+cd bottery
 swift test
 scripts/package.sh
 open dist/Bottery.app
 ```
 
 This builds for your Mac’s architecture and creates a locally signed app and ZIP in `dist/`. Move Bottery to Applications before enabling the optional Claude Code status line. To quit, open the menu and press ⌘Q.
+
+### Try a sample account
+
+Run `cp -i Examples/usage.json ~/Downloads/bottery-sample.json` from the repository. Open **Manage accounts → JSON file**, enter a label, browse to the copy and click **Add account**. The sample shows 65% left today and 39% left this week. Remove the sample when you’re done so it stops contributing to the averages.
 
 ## Connect accounts
 
@@ -42,14 +48,7 @@ Bottery checks Codex and Claude Code every five minutes and local files every 30
 
 ### Local JSON format
 
-Write an array of windows. Use minutes for the duration, 0–100 for the percentage **consumed**, and optionally `resetsAt` for the reset timestamp in Unix seconds. Update the file before it reaches one hour old and when a window resets.
-
-```json
-[
-  { "minutes": 1440, "usedPercent": 35 },
-  { "minutes": 10080, "usedPercent": 61 }
-]
-```
+Write an [array of windows](Examples/usage.json). Set `minutes` to the window duration and `usedPercent` to the percentage **consumed** (0–100). The optional `resetsAt` is a Unix timestamp in seconds. Bottery uses the file’s modification time for freshness. Update the file before it reaches one hour old and whenever a window resets.
 
 ## Troubleshooting
 
@@ -61,11 +60,11 @@ Write an array of windows. Use minutes for the duration, 0–100 for the percent
 
 ## Privacy
 
-Bottery stores profile labels, paths, options and your menu bar selection in macOS preferences. It uses existing local sign-ins. The provider tools contact their respective services. Bottery keeps parsed readings in memory and sends no account data to the Bottery website. The optional status line also writes a local usage file as described above.
+Bottery stores profile labels, paths, options and your menu bar selection in macOS preferences. The sandboxed build also saves read-only access to JSON files you choose. Bottery uses existing local sign-ins. The provider tools contact their respective services. Bottery keeps parsed readings in memory and sends no account data to the Bottery website. The optional status line also writes a local usage file as described above.
 
-## Development
+## Contributing
 
-The Swift package contains the AppKit and SwiftUI menu bar app in [Sources/Bottery](Sources/Bottery) and provider integrations and quota calculations in [Sources/Quota](Sources/Quota). Run `swift test` before submitting a change. Use synthetic data for tests and reports. Keep personal profiles, credentials and raw provider output out of commits and issues.
+See the [contributor guide](CONTRIBUTING.md) for the code layout, checks and how to report bugs without sharing private data.
 
 The local build is the functional development path. See [TestFlight preparation](Distribution/README.md) for the sandboxed archive and known provider limitations.
 

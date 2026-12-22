@@ -9,3 +9,10 @@ Bottery.xcodeproj/
 *.provisionprofile
 *.mobileprovision
 *.xcarchive/
+
+# Local provider profiles and usage exports
+.claude/
+.codex/
+.credentials.json
+auth.json
+bottery-limits.json
