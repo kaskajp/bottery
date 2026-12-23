@@ -10,12 +10,11 @@ public struct Window: Codable, Equatable, Sendable {
         guard let reset else { return nil }
         let seconds = reset.timeIntervalSince(now)
         guard seconds > 0 else { return "Resetting…" }
-        guard seconds >= 60 else { return "Resets in <1m" }
-        let duration = Duration.seconds(seconds).formatted(
+        guard seconds >= 60 else { return "<1m" }
+        return Duration.seconds(seconds).formatted(
             .units(allowed: [.days, .hours, .minutes], width: .narrow, maximumUnitCount: 2,
                    fractionalPart: .hide(rounded: .down))
         )
-        return "Resets in \(duration)"
     }
 
     public static func name(for minutes: Int) -> String {

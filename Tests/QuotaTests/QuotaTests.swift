@@ -29,7 +29,7 @@ private let now = Date(timeIntervalSince1970: 1_800_000_000)
     #expect(unknown.resetCountdown(at: now) == nil)
     let limit = try Window(minutes: 300, used: 65, reset: now.timeIntervalSince1970 + 90)
     #expect(limit.resetCountdown(at: now) != limit.resetCountdown(at: now.addingTimeInterval(60)))
-    #expect(limit.resetCountdown(at: now.addingTimeInterval(60)) == "Resets in <1m")
+    #expect(limit.resetCountdown(at: now.addingTimeInterval(60)) == "<1m")
     #expect(limit.resetCountdown(at: now.addingTimeInterval(90)) == "Resetting…")
 }
 

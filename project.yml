@@ -21,6 +21,10 @@ targets:
       - Sources/Bottery
       - path: assets/Bottery.icns
         buildPhase: resources
+      - path: assets/icon.svg
+        buildPhase: resources
+      - path: assets/Providers
+        buildPhase: resources
       - path: Distribution/PrivacyInfo.xcprivacy
         buildPhase: resources
     dependencies:
@@ -28,7 +32,7 @@ targets:
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: nu.4z.bottery
       MARKETING_VERSION: 0.1.0
-      CURRENT_PROJECT_VERSION: 3
+      CURRENT_PROJECT_VERSION: 4
       ENABLE_HARDENED_RUNTIME: YES
       ENABLE_APP_SANDBOX: YES
       CODE_SIGN_ENTITLEMENTS: Distribution/Bottery.entitlements

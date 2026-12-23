@@ -4,6 +4,7 @@ import SwiftUI
 final class Dropdown: NSPanel {
     private var anchor = NSPoint.zero
     private var outsideClick: Any?
+    private var onDismiss: (() -> Void)?
     private let gap: CGFloat = 6
 
     override var canBecomeKey: Bool { true }
@@ -69,7 +70,9 @@ final class Dropdown: NSPanel {
         return blur
     }
 
-    func show(below buttonWindow: NSWindow, on screen: NSScreen) {
+    func show(below statusButton: NSStatusBarButton, togglesOnMouseUp: Bool = false, onDismiss: @escaping () -> Void) {
+        guard let buttonWindow = statusButton.window, let screen = buttonWindow.screen else { return onDismiss() }
+        self.onDismiss = onDismiss
         let button = buttonWindow.frame
         let bounds = screen.visibleFrame.insetBy(dx: gap, dy: 0)
         let x = min(max(button.midX - frame.width / 2, bounds.minX), bounds.maxX - frame.width)
@@ -77,15 +80,16 @@ final class Dropdown: NSPanel {
         setFrameTopLeftPoint(anchor)
         makeKeyAndOrderFront(nil)
         let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
-        outsideClick = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self, weak buttonWindow] event in
-            self?.handleOutsideClick(event, button: buttonWindow?.frame)
+        let toggleWindow = togglesOnMouseUp ? buttonWindow : nil
+        outsideClick = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self, weak toggleWindow] event in
+            self?.handleOutsideClick(event, button: toggleWindow?.frame)
         }
     }
 
     func handleOutsideClick(_ event: NSEvent, button: NSRect?) {
         // macOS delivers clicks in the system file picker to the global event monitor.
         if NSApp.modalWindow is NSOpenPanel { return }
-        // The menu bar forwards the same click to the status item on mouse-up.
+        // Only the legacy button action will toggle the panel again on mouse-up.
         let point = event.window?.convertPoint(toScreen: event.locationInWindow) ?? event.locationInWindow
         if event.type == .leftMouseDown, button?.contains(point) == true { return }
         orderOut(nil)
@@ -101,7 +105,10 @@ final class Dropdown: NSPanel {
     override func orderOut(_ sender: Any?) {
         if let outsideClick { NSEvent.removeMonitor(outsideClick) }
         outsideClick = nil
+        let dismiss = onDismiss
+        onDismiss = nil
         super.orderOut(sender)
+        dismiss?()
     }
 
     override func cancelOperation(_ sender: Any?) {

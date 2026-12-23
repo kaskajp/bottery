@@ -12,8 +12,7 @@ final class BotteryApp: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         monitor.start()
         installEditMenu()
-        item.button?.target = self
-        item.button?.action = #selector(toggle)
+        configureStatusItem()
         item.button?.image = menuBarIcon()
         updateTitle()
         updates = monitor.objectWillChange.receive(on: RunLoop.main).sink { [weak self] in
@@ -28,12 +27,12 @@ final class BotteryApp: NSObject, NSApplicationDelegate {
         let icon = NSImage(size: NSSize(width: 17, height: 16), flipped: true) { _ in
             let robot = NSBezierPath()
             robot.windingRule = .evenOdd
-            robot.appendRect(NSRect(x: 1, y: 2, width: 14, height: 2))
-            robot.appendRect(NSRect(x: 0, y: 4, width: 16, height: 7))
-            robot.appendRect(NSRect(x: 2, y: 11, width: 12, height: 2))
-            robot.appendRect(NSRect(x: 3, y: 5, width: 10, height: 5))
-            robot.appendRect(NSRect(x: 5, y: 6, width: 2, height: 3))
-            robot.appendRect(NSRect(x: 9, y: 6, width: 2, height: 3))
+            robot.appendRect(NSRect(x: 1, y: 1, width: 14, height: 2))
+            robot.appendRect(NSRect(x: 0, y: 3, width: 16, height: 10))
+            robot.appendRect(NSRect(x: 2, y: 13, width: 12, height: 2))
+            robot.appendRect(NSRect(x: 3, y: 4, width: 10, height: 8))
+            robot.appendRect(NSRect(x: 5, y: 6, width: 2, height: 4))
+            robot.appendRect(NSRect(x: 9, y: 6, width: 2, height: 4))
             NSColor.black.setFill()
             robot.fill()
             return true
@@ -60,13 +59,29 @@ final class BotteryApp: NSObject, NSApplicationDelegate {
         item.button?.setAccessibilityLabel(title.isEmpty ? "Bottery, no accounts" : "Bottery, \(title) remaining")
     }
 
+    private func configureStatusItem() {
+        #if compiler(>=6.4)
+        if #available(macOS 27, *) {
+            item.expandedInterfaceDelegate = self
+            return
+        }
+        #endif
+        item.button?.target = self
+        item.button?.action = #selector(toggle)
+    }
+
     @objc private func toggle() {
-        guard let button = item.button, let window = button.window, let screen = window.screen else { return }
+        guard let button = item.button else { return }
         if dropdown.isVisible {
             dropdown.orderOut(nil)
             return
         }
-        dropdown.show(below: window, on: screen)
+        dropdown.show(below: button, togglesOnMouseUp: true) { [weak button] in button?.highlight(false) }
+        // AppKit clears the pressed highlight when the status item action returns.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.dropdown.isVisible else { return }
+            self.item.button?.highlight(true)
+        }
         Task { await monitor.refresh(.dropdownOpened) }
     }
 
@@ -74,6 +89,21 @@ final class BotteryApp: NSObject, NSApplicationDelegate {
         Task { await monitor.refresh() }
     }
 }
+
+#if compiler(>=6.4)
+@available(macOS 27, *)
+extension BotteryApp: @MainActor NSStatusItemExpandedInterfaceDelegate {
+    func statusItem(_ statusItem: NSStatusItem, didBegin session: NSStatusItemExpandedInterfaceSession) {
+        guard let button = statusItem.button else { return session.cancel() }
+        dropdown.show(below: button) { [weak statusItem] in statusItem?.expandedInterfaceSession?.cancel() }
+        Task { await monitor.refresh(.dropdownOpened) }
+    }
+
+    func statusItemDidEndExpandedInterfaceSession(_ statusItem: NSStatusItem, animated: Bool) {
+        if dropdown.isVisible { dropdown.orderOut(nil) }
+    }
+}
+#endif
 
 struct Dashboard: View {
     @ObservedObject var monitor: Monitor
@@ -85,11 +115,11 @@ struct Dashboard: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider().padding(.horizontal, 16)
+            Divider()
             if managing || monitor.accounts.isEmpty {
                 Accounts(monitor: monitor)
                     .padding([.horizontal, .bottom], 16)
-                    .padding(.top, monitor.accounts.isEmpty ? 16 : 4)
+                    .padding(.top, monitor.accounts.isEmpty ? 16 : 0)
             } else {
                 accountList(monitor.pins).padding(.bottom, 5)
             }
@@ -103,25 +133,33 @@ struct Dashboard: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Image(nsImage: NSApp.applicationIconImage)
-                .resizable().interpolation(.none).frame(width: 24, height: 24)
-                .accessibilityHidden(true)
-            Text("Bottery").font(.headline)
+            if let logo = NSImage(named: "icon"), let website = URL(string: "https://bottery.4z.nu") {
+                Link(destination: website) {
+                    Image(nsImage: logo)
+                        .renderingMode(.original)
+                        .resizable()
+                        .frame(width: 20, height: 20)
+                        .padding(2)
+                }
+                .accessibilityLabel("Bottery website")
+                .help("Open bottery.4z.nu")
+            }
             Spacer()
             if managing {
-                Button("Done") { managing = false }
+                Button { managing = false } label: {
+                    Text("Done").padding(.horizontal, 5)
+                }
             } else if !monitor.accounts.isEmpty {
                 if let warning = monitor.reportingWarning {
                     ReportingWarningButton(message: warning)
                 }
                 Button { managing = true } label: {
-                    Image(systemName: "person.crop.circle.badge.plus").frame(width: 22, height: 22)
+                    Image(systemName: "person.crop.circle.badge.plus")
+                        .offset(y: 0.5)
+                        .frame(width: 22, height: 22)
                 }
                 .keyboardShortcut(",")
                 .accessibilityLabel("Manage accounts").help("Manage accounts (⌘,)")
-            }
-            if !monitor.accounts.isEmpty {
-                Divider().frame(height: 14)
             }
             Button { NSApp.terminate(nil) } label: {
                 Image(systemName: "power").frame(width: 22, height: 22)
@@ -129,7 +167,7 @@ struct Dashboard: View {
             .keyboardShortcut("q")
             .accessibilityLabel("Quit Bottery").help("Quit Bottery (⌘Q)")
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(HeaderButtonStyle())
         .padding(.horizontal, 15).frame(height: 44)
     }
 
@@ -137,7 +175,13 @@ struct Dashboard: View {
         let rows = VStack(alignment: .leading, spacing: 0) {
             if !pins.combined.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Combined").fontWeight(.semibold)
+                    HStack(spacing: 5) {
+                        Image(systemName: "square.stack.3d.up")
+                            .resizable().scaledToFit()
+                            .frame(width: 14, height: 14)
+                            .accessibilityHidden(true)
+                        Text("Combined").fontWeight(.semibold)
+                    }
                     ForEach(pins.combined) { limit in
                         let help = monitor.balanceHelp(minutes: limit.minutes)
                         limitRow(limit, owner: "Combined", help: help, pins: pins)
@@ -147,8 +191,7 @@ struct Dashboard: View {
                 .padding(.vertical, 9)
                 Divider()
             }
-            ForEach(monitor.accounts) { account in
-                if account.id != monitor.accounts.first?.id { Divider() }
+            ReorderableAccounts(monitor: monitor) { account in
                 VStack(alignment: .leading, spacing: 6) {
                     AccountHeading(account: account) { try monitor.rename(account.id, to: $0) }
                     if let reading = monitor.readings[account.id] {
@@ -165,7 +208,6 @@ struct Dashboard: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .padding(.vertical, 9)
             }
         }
         .padding(.horizontal, 16)
@@ -181,22 +223,36 @@ struct Dashboard: View {
     ) -> some View {
         VStack(spacing: 3) {
             HStack(spacing: 8) {
-                Text(limit.name)
-                Spacer()
-                if let window = limit.source, let reset = window.reset {
-                    TimelineView(.everyMinute) { context in
-                        Text(window.resetCountdown(at: context.date) ?? "")
-                            .monospacedDigit().foregroundStyle(.secondary)
-                    }
-                    .help(reset.formatted(date: .complete, time: .shortened))
-                }
-                HStack(spacing: 0) {
+                HStack(spacing: 2) {
+                    Text(limit.name)
                     if pins.canSwitch {
                         pinButton(limit.id, title: "Show \(owner) · \(limit.name) in menu bar", selected: pins.selected?.id == limit.id)
                     }
-                    Text(percent(limit.remaining)).monospacedDigit().fontWeight(.medium)
                 }
-                .frame(minWidth: pins.canSwitch ? 54 : 36, alignment: .trailing)
+                Spacer()
+                if let window = limit.source, let reset = window.reset {
+                    TimelineView(.everyMinute) { context in
+                        if let countdown = window.resetCountdown(at: context.date) {
+                            let pending = reset > context.date
+                            HStack(spacing: 4) {
+                                Text(countdown).monospacedDigit()
+                                if pending {
+                                    if #available(macOS 15, *) {
+                                        Image(systemName: "clock.arrow.trianglehead.counterclockwise.rotate.90")
+                                    } else {
+                                        Image(systemName: "clock.arrow.circlepath")
+                                    }
+                                }
+                            }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(pending ? "Resets in \(countdown)" : countdown)
+                        }
+                    }
+                    .foregroundStyle(.secondary)
+                    .help("Next reset: \(reset.formatted(date: .complete, time: .shortened))")
+                }
+                Text(percent(limit.remaining)).monospacedDigit().fontWeight(.medium)
+                    .frame(minWidth: 36, alignment: .trailing)
             }.font(.callout)
             ProgressView(value: limit.remaining, total: 100)
                 .tint(limit.remaining <= 15 ? .orange : .accentColor)
@@ -231,6 +287,44 @@ struct Dashboard: View {
     }
 }
 
+private struct HeaderButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Content(configuration: configuration)
+    }
+
+    private struct Content: View {
+        let configuration: ButtonStyleConfiguration
+        @State private var hovering = false
+
+        var body: some View {
+            configuration.label
+                .foregroundStyle(Color.primary.opacity(hovering || configuration.isPressed ? 1 : 0.55))
+                .frame(minHeight: 22)
+                .contentShape(Rectangle())
+                .background {
+                    Capsule()
+                        .fill(Color.primary.opacity(configuration.isPressed ? 0.18 : hovering ? 0.1 : 0))
+                        .padding(-2)
+                }
+                .onHover { hovering = $0 }
+        }
+    }
+}
+
+struct ProviderLogo: View {
+    let provider: Provider
+
+    var body: some View {
+        if let logo = NSImage(named: provider.rawValue) {
+            Image(nsImage: logo)
+                .renderingMode(.template)
+                .resizable()
+                .frame(width: 14, height: 14)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 private struct AccountHeading: View {
     let account: Account
     let rename: (String) throws -> Void
@@ -241,11 +335,19 @@ private struct AccountHeading: View {
     @State private var error: String?
     @FocusState private var focused: Bool
 
+    private var providerName: some View {
+        HStack(spacing: 5) {
+            ProviderLogo(provider: account.provider)
+            Text(account.provider.rawValue).fontWeight(.semibold)
+        }
+        .fixedSize()
+    }
+
     var body: some View {
         if editing {
             VStack(alignment: .leading) {
                 HStack {
-                    Text(account.provider.rawValue).fontWeight(.semibold)
+                    providerName
                     TextField("Account label", text: $draft)
                         .textFieldStyle(.roundedBorder)
                         .focused($focused)
@@ -273,7 +375,7 @@ private struct AccountHeading: View {
                 editing = true
             } label: {
                 HStack {
-                    Text(account.provider.rawValue).fontWeight(.semibold).fixedSize()
+                    providerName
                     if let label = account.displayLabel {
                         Text(label).foregroundStyle(.secondary).lineLimit(1)
                     }

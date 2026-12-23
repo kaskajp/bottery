@@ -28,7 +28,7 @@ Sign in with the provider’s own tools first. Choose a provider from **Add acco
 
 Click **Add**. Bottery checks for a live plan limit before saving. A single weekly limit or a fully used allowance qualifies. API-only billing and cost reports aren’t supported. If the check fails, confirm your sign-in and connection, then try again.
 
-In **Manage accounts**, hover over a row to reveal the drag handle next to Remove. Drag the row to change its position in the dropdown. Bottery remembers the order and keeps **Combined** at the top.
+Drag an account up or down in the usage list or **Manage accounts** to reorder it. Bottery remembers the order and keeps **Combined** at the top.
 
 Hover over a provider name or label in the usage list to reveal a pencil. Click the name or pencil to edit the label. Press Return to save or Escape to cancel. Clear the label to restore its default name.
 
@@ -42,7 +42,7 @@ Bottery checks accounts every five minutes and when your Mac wakes up. Opening t
 ### Read the percentages
 
 - **Combined** shows an average for each limit reported by at least two distinct accounts. Hover over the row to see which accounts contribute. Duplicate Codex account IDs count once. Each account keeps its own allowance and reset time.
-- **Pins** appear beside percentages on hover or keyboard focus when there’s more than one choice. Click a pin to show that percentage alongside the robot in the menu bar. The filled pin marks the current selection.
+- **Pins** appear beside limit labels such as **Weekly** and **5 hours** on hover or keyboard focus when there’s more than one choice. Click a pin to show that percentage alongside the robot in the menu bar. The filled pin marks the current selection.
 - **Default selection** is the lowest combined percentage, or the lowest individual percentage when there are no shared limits. If a pinned reading becomes unavailable, Bottery uses this default until the reading returns.
 - **Countdowns** show time until a reported reset. Hover for the exact date or hover over the progress bar for the age of the reading.
 - **The warning triangle** in the header appears when accounts aren’t reporting. Hover over it or click it to see which accounts are missing. A dash means no reading is available. Model-specific chat quotas and API billing can differ from these plan limits.
@@ -68,3 +68,5 @@ The local build is the functional development path. See [TestFlight preparation]
 ## License
 
 [GNU General Public License, version 3 only](LICENSE) (GPL-3.0-only).
+
+The [OpenAI](https://github.com/simple-icons/simple-icons/blob/13.21.0/icons/openai.svg) and [Claude](https://github.com/simple-icons/simple-icons/blob/13.21.0/icons/claude.svg) marks come from [Simple Icons](https://github.com/simple-icons/simple-icons/blob/13.21.0/LICENSE.md). The trademarks belong to their respective owners.

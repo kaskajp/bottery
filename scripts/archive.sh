@@ -13,6 +13,9 @@ app="$archive/Products/Applications/Bottery.app"
 codesign --verify --strict "$app"
 plutil -lint "$app/Contents/Resources/PrivacyInfo.xcprivacy"
 cmp assets/Bottery.icns "$app/Contents/Resources/Bottery.icns"
+for logo in assets/icon.svg assets/Providers/*.svg; do
+    cmp "$logo" "$app/Contents/Resources/${logo##*/}"
+done
 codesign -d --entitlements - --xml "$app" > .build/archive.entitlements
 for capability in app-sandbox files.user-selected.read-only; do
     test "$(/usr/libexec/PlistBuddy -c "Print :com.apple.security.$capability" .build/archive.entitlements)" = true

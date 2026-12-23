@@ -1,50 +1,15 @@
 import SwiftUI
 import Quota
-import UniformTypeIdentifiers
-
-private struct AccountDrop: DropDelegate {
-    static let type = UTType(exportedAs: "nu.4z.bottery.account", conformingTo: .data)
-    static let rowHeight: CGFloat = 40
-    static let edgeInset: CGFloat = 4
-    let count: Int
-    @Binding var insertion: Int?
-    let move: (Int) -> Bool
-
-    func validateDrop(info: DropInfo) -> Bool {
-        info.hasItemsConforming(to: [Self.type])
-    }
-
-    private func destination(_ info: DropInfo) -> Int {
-        let row = (info.location.y - Self.edgeInset) / Self.rowHeight
-        return min(count, max(0, Int(row.rounded())))
-    }
-
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        let offset = destination(info)
-        if insertion != offset { insertion = offset }
-        return DropProposal(operation: .move)
-    }
-
-    func dropExited(info: DropInfo) { insertion = nil }
-
-    func performDrop(info: DropInfo) -> Bool {
-        insertion = nil
-        return move(destination(info))
-    }
-}
 
 struct Accounts: View {
     @ObservedObject var monitor: Monitor
     @State private var provider: Provider?
     @State private var message = ""
-    @State private var hoveredAccount: UUID?
-    @State private var insertion: Int?
-    @State private var draggedAccount: UUID?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if !monitor.accounts.isEmpty {
-                VStack(spacing: 4) {
+                VStack(spacing: 0) {
                     accountRows
                     Divider()
                 }
@@ -84,99 +49,26 @@ struct Accounts: View {
         }
     }
 
+    @ViewBuilder
     private var accountRows: some View {
-        let count = monitor.accounts.count
-        let scrollerWidth: CGFloat = count > 4 ? 14 : 0
-        return ScrollView {
-            VStack(spacing: 0) {
-                ForEach(monitor.accounts) { account in
-                    HStack {
-                        if count > 1 {
-                            accountLabel(account)
-                                .onDrag { beginDrag(account) } preview: {
-                                    Text(account.displayName).fontWeight(.medium).lineLimit(1)
-                                        .frame(maxWidth: 240)
-                                        .fixedSize()
-                                        .padding(.horizontal, 12).padding(.vertical, 7)
-                                        .background(.regularMaterial, in: Capsule())
-                                }
-                        } else {
-                            accountLabel(account)
-                        }
-                        Button("Remove", systemImage: "minus.circle") { remove(account) }
-                            .labelStyle(.iconOnly).buttonStyle(.bordered).help("Remove from Bottery")
-                    }
-                    .frame(height: AccountDrop.rowHeight)
-                    .contentShape(Rectangle())
-                    .onHover { inside in
-                        if inside { hoveredAccount = account.id }
-                        else if hoveredAccount == account.id { hoveredAccount = nil }
-                    }
+        let rows = ReorderableAccounts(monitor: monitor) { account in
+            HStack {
+                VStack(alignment: .leading, spacing: 6) {
+                    AccountTitle(account: account).bold().help(account.displayName)
+                    Text(account.path).font(.callout).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle).help(account.path)
                 }
-            }
-            .overlay(alignment: .top) {
-                if let insertion {
-                    HStack(spacing: 0) {
-                        Circle().strokeBorder(lineWidth: 1.5).frame(width: 6, height: 6)
-                        Rectangle().frame(height: 1.5)
-                        Circle().strokeBorder(lineWidth: 1.5).frame(width: 6, height: 6)
-                    }
-                    .foregroundStyle(Color.accentColor)
-                    .offset(y: CGFloat(insertion) * AccountDrop.rowHeight - 3)
-                    .allowsHitTesting(false)
-                }
-            }
-            .padding(.vertical, AccountDrop.edgeInset)
-            .contentShape(Rectangle())
-            .onDrop(of: [.data], delegate: AccountDrop(count: count, insertion: $insertion, move: move))
-            .padding(.trailing, scrollerWidth)
-        }
-        .padding(.trailing, -scrollerWidth)
-        .frame(height: CGFloat(min(4, count)) * AccountDrop.rowHeight + 2 * AccountDrop.edgeInset)
-    }
-
-    private func accountLabel(_ account: Account) -> some View {
-        HStack {
-            VStack(alignment: .leading) {
-                Text(account.displayName).bold().lineLimit(1).help(account.displayName)
-                Text(account.path).font(.caption).lineLimit(1).truncationMode(.middle).help(account.path)
-            }
-            Spacer(minLength: 0)
-            if monitor.accounts.count > 1 {
-                Image(systemName: "line.3.horizontal")
-                    .foregroundStyle(.secondary)
-                    .frame(width: 20, height: 24)
-                    .opacity(hoveredAccount == account.id && insertion == nil ? 1 : 0)
-                    .help("Drag to reorder accounts")
+                Spacer(minLength: 0)
+                RemoveAccountButton { remove(account) }
+                    .offset(x: 2)
             }
         }
-        .contentShape(Rectangle())
-    }
-
-    private func beginDrag(_ account: Account) -> NSItemProvider {
-        hoveredAccount = nil
-        draggedAccount = account.id
-        let provider = NSItemProvider()
-        // macOS needs a standard pasteboard type to start drop tracking for an app-local type.
-        for type in [UTType.data, AccountDrop.type] {
-            provider.registerDataRepresentation(for: type, visibility: .ownProcess) { completion in
-                completion(Data(), nil)
-                return nil
-            }
-        }
-        return provider
-    }
-
-    private func move(to destination: Int) -> Bool {
-        defer { draggedAccount = nil }
-        guard let index = monitor.accounts.firstIndex(where: { $0.id == draggedAccount }) else { return false }
-        do {
-            try monitor.moveAccounts(fromOffsets: [index], toOffset: destination)
-            message = ""
-            return true
-        } catch {
-            message = error.localizedDescription
-            return false
+        if monitor.accounts.count > 4 {
+            ScrollView { rows.padding(.trailing, 14) }
+                .padding(.trailing, -14)
+                .frame(height: 224)
+        } else {
+            rows
         }
     }
 
@@ -185,6 +77,24 @@ struct Accounts: View {
             try monitor.remove(account)
             message = ""
         } catch { message = error.localizedDescription }
+    }
+}
+
+private struct RemoveAccountButton: View {
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Label("Remove", systemImage: "minus.circle")
+                .labelStyle(.iconOnly)
+                .frame(width: 24, height: 24)
+                .background(Color.primary.opacity(hovering ? 0.1 : 0), in: Circle())
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help("Remove from Bottery")
     }
 }
 
