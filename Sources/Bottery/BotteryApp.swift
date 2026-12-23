@@ -87,7 +87,9 @@ struct Dashboard: View {
             header
             Divider().padding(.horizontal, 16)
             if managing || monitor.accounts.isEmpty {
-                Accounts(monitor: monitor).padding(16)
+                Accounts(monitor: monitor)
+                    .padding([.horizontal, .bottom], 16)
+                    .padding(.top, monitor.accounts.isEmpty ? 16 : 4)
             } else {
                 accountList(monitor.pins).padding(.bottom, 5)
             }

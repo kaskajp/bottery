@@ -44,8 +44,10 @@ struct Accounts: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if !monitor.accounts.isEmpty {
-                accountRows
-                Divider()
+                VStack(spacing: 4) {
+                    accountRows
+                    Divider()
+                }
             }
             if !message.isEmpty {
                 Text(message).font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
