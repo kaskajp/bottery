@@ -4,7 +4,7 @@
 
 See how much Claude Code and ChatGPT Codex usage you have left, right in the Mac menu bar.
 
-Click the robot for each account’s limits and reset countdowns. Pin your work account, your weekly allowance or the overall balance. Bottery reads the windows your providers report, including five-hour, daily and weekly limits when available.
+Click the robot for each account’s limits and reset countdowns. Pin an individual limit or a combined average to the menu bar. Bottery reads the windows your providers report, including five-hour, daily and weekly limits when available.
 
 **[Try the interactive demo](https://bottery.4z.nu/#demo)** · [Build from source](#build-from-source) · [Connect accounts](#connect-accounts) · [Privacy](#privacy) · [Contribute](CONTRIBUTING.md)
 
@@ -20,47 +20,44 @@ scripts/package.sh
 open dist/Bottery.app
 ```
 
-This builds for your Mac’s architecture and creates a locally signed app and ZIP in `dist/`. Move Bottery to Applications before enabling the optional Claude Code status line. To quit, open the menu and press ⌘Q.
-
-### Try a sample account
-
-Run `cp -i Examples/usage.json ~/Downloads/bottery-sample.json` from the repository. Open **Manage accounts → JSON file**, enter a label, browse to the copy and click **Add account**. The sample shows 65% left today and 39% left this week. Remove the sample when you’re done so it stops contributing to the averages.
+This builds for your Mac’s architecture and creates a locally signed app and ZIP in `dist/`. To quit, click the power icon in the header or press ⌘Q with the dropdown open.
 
 ## Connect accounts
 
-Sign in with the provider’s own tools first. Choose **Manage accounts** (⌘,) to add or remove a profile. **Find** looks for common profile locations and skips connected folders. **Browse** lets you select a different location. Give each sign-in its own folder and a recognizable label.
+Sign in with the provider’s own tools first. Choose a provider from **Add account**. To add another profile, click the account icon in the header or press ⌘, to open **Manage accounts**. Bottery looks for profile folders that aren’t already connected. If it finds several, use the arrow beside the path to switch profiles. Click the path to type or paste a folder such as `~/.claude-work`, or click the folder icon to browse.
+
+Click **Add**. Bottery checks for a live plan limit before saving. A single weekly limit or a fully used allowance qualifies. API-only billing and cost reports aren’t supported. If the check fails, confirm your sign-in and connection, then try again.
+
+In **Manage accounts**, hover over a row to reveal the drag handle next to Remove. Drag the row to change its position in the dropdown. Bottery remembers the order and keeps **Combined** at the top.
+
+Hover over a provider name or label in the usage list to reveal a pencil. Click the name or pencil to edit the label. Press Return to save or Escape to cancel. Clear the label to restore its default name.
 
 | Source | Setup | What Bottery reads |
 | --- | --- | --- |
-| ChatGPT | Sign in with ChatGPT in Codex. Bottery starts with `~/.codex`. Add separate `CODEX_HOME` folders for other sign-ins. | Subscription limits from the local [Codex app server](https://developers.openai.com/codex/app-server/) via `account/rateLimits/read`. |
+| ChatGPT | Sign in with ChatGPT in Codex. Bottery checks `~/.codex` on first launch. Add separate `CODEX_HOME` folders for other sign-ins. | Subscription limits from the local [Codex app server](https://developers.openai.com/codex/app-server/) via `account/rateLimits/read`. |
 | Claude | Sign in to Claude Code and add `~/.claude` or another `CLAUDE_CONFIG_DIR`. | The built-in [`/usage` command](https://code.claude.com/docs/en/commands) in safe mode with session persistence disabled. You can close Terminal. |
-| JSON file | Choose one local file per account. | Usage windows written by another tool in the format below. |
 
-Bottery checks Codex and Claude Code every five minutes and local files every 30 seconds. **Refresh** requests a fresh reading. Use **Options** to manage automatic checks for a Claude profile.
+Bottery checks accounts every five minutes and when your Mac wakes up. Opening the dropdown also refreshes accounts last checked more than a minute ago.
 
 ### Read the percentages
 
-- **Overall** averages the lowest remaining percentage of each reporting account. If one account has 20% left and another has 80%, the result is 50%. The underlying allowances stay separate.
-- **Time windows** average only the accounts reporting that limit. Hover over the average for the list. Duplicate Codex account IDs count once per calculation.
-- **Pins** appear when you hover over a row or focus its button. Click to change what the menu bar shows. Pin the overall balance to switch back.
+- **Combined** shows an average for each limit reported by at least two distinct accounts. Hover over the row to see which accounts contribute. Duplicate Codex account IDs count once. Each account keeps its own allowance and reset time.
+- **Pins** appear beside percentages on hover or keyboard focus when there’s more than one choice. Click a pin to show that percentage alongside the robot in the menu bar. The filled pin marks the current selection.
+- **Default selection** is the lowest combined percentage, or the lowest individual percentage when there are no shared limits. If a pinned reading becomes unavailable, Bottery uses this default until the reading returns.
 - **Countdowns** show time until a reported reset. Hover for the exact date or hover over the progress bar for the age of the reading.
-- **An asterisk** means only some accounts are reporting. A dash means no reading is available. Model-specific chat quotas and API billing can differ from these plan limits.
-
-### Local JSON format
-
-Write an [array of windows](Examples/usage.json). Set `minutes` to the window duration and `usedPercent` to the percentage **consumed** (0–100). The optional `resetsAt` is a Unix timestamp in seconds. Bottery uses the file’s modification time for freshness. Update the file before it reaches one hour old and whenever a window resets.
+- **The warning triangle** in the header appears when accounts aren’t reporting. Hover over it or click it to see which accounts are missing. A dash means no reading is available. Model-specific chat quotas and API billing can differ from these plan limits.
 
 ## Troubleshooting
 
 **Claude is missing or stale.** Check that a recent Claude Code CLI is installed and that `/usage` shows limits for this profile. For a second sign-in, start Claude Code with e.g. `CLAUDE_CONFIG_DIR="$HOME/.claude-personal" claude`. Bottery marks an older reading **Last reported** after an hour or a failed refresh. Claude windows expire individually at reset, or after an hour if no reset was supplied.
 
-**Optional Claude status line.** In **Options**, choose **Enable status line** and start a fresh interactive Claude Code session. This can supply readings between checks. Bottery updates the profile’s `settings.json`, forwards the original input to the previous status command, and writes limits and reset times to `bottery-limits.json`. Profiles may share symlinked settings. Disable the integration before moving or uninstalling Bottery so it can restore the previous command.
+**Upgrading from the Claude status line integration.** Bottery restores your previous Claude Code status line on upgrade. Restart any open Claude Code sessions to pick up the change. If Bottery can’t safely restore a command, **Manage accounts** shows a warning.
 
-**Codex is missing.** Check your ChatGPT sign-in and run `dist/Bottery.app/Contents/MacOS/Bottery --check` to test the default profile. Bottery checks Homebrew, `~/.local/bin`, Codex.app, T3 Code and ChatGPT.app. Codex and JSON readings expire after an hour or when a reported window resets.
+**Codex is missing.** Check your ChatGPT sign-in and run `dist/Bottery.app/Contents/MacOS/Bottery --check` to test the default profile. Bottery checks Homebrew, `~/.local/bin`, Codex.app, T3 Code and ChatGPT.app. Codex readings expire after an hour or when a reported window resets.
 
 ## Privacy
 
-Bottery stores profile labels, paths, options and your menu bar selection in macOS preferences. The sandboxed build also saves read-only access to JSON files you choose. Bottery uses existing local sign-ins. The provider tools contact their respective services. Bottery keeps parsed readings in memory and sends no account data to the Bottery website. The optional status line also writes a local usage file as described above.
+Bottery stores profile labels, paths and your menu bar selection in macOS preferences. Bottery uses existing local sign-ins. The provider tools contact their respective services. Bottery keeps parsed readings in memory and sends no account data to the Bottery website.
 
 ## Contributing
 

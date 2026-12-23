@@ -1,14 +1,13 @@
 import Foundation
 
 enum ClaudeUsageError: LocalizedError {
-    case missing, unavailable, timedOut, noLimits
+    case missing, unavailable, timedOut
 
     var errorDescription: String? {
         switch self {
-        case .missing: "Install Claude Code or enable the status line in account options."
-        case .unavailable: "Claude Code couldn’t check usage. Check your connection and update Claude Code."
-        case .timedOut: "Claude Code took too long to check usage. Try refreshing."
-        case .noLimits: "No plan limits reported. Check your sign-in and /usage in this Claude Code profile."
+        case .missing: "Install Claude Code and sign in to check plan limits."
+        case .unavailable: "Claude Code couldn’t check usage. Check your sign-in and connection, then try again."
+        case .timedOut: "Claude Code took too long to check usage. Try again."
         }
     }
 }
@@ -52,7 +51,7 @@ extension Claude {
     package func usage() async throws -> Reading {
         guard let executable = Self.executable() else { throw ClaudeUsageError.missing }
         guard (try? directory.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else {
-            throw ClaudeUsageError.noLimits
+            throw CocoaError(.fileNoSuchFile)
         }
         let process = usageProcess(executable: executable, home: FileManager.default.homeDirectoryForCurrentUser,
                                    environment: ProcessInfo.processInfo.environment)
@@ -102,7 +101,7 @@ extension Claude {
             let reset = resetTime(in: line, at: now)
             windows.append(try Window(minutes: minutes, used: used, reset: reset?.timeIntervalSince1970))
         }
-        guard !windows.isEmpty else { throw ClaudeUsageError.noLimits }
+        guard !windows.isEmpty else { throw ReadingError.noPlanLimits }
         return try Reading(windows, updated: now).claudeSnapshot(at: now)
     }
 

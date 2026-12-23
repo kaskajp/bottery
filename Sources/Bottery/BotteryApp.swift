@@ -10,11 +10,11 @@ final class BotteryApp: NSObject, NSApplicationDelegate {
     private var updates: AnyCancellable?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        monitor.start()
         installEditMenu()
         item.button?.target = self
         item.button?.action = #selector(toggle)
         item.button?.image = menuBarIcon()
-        item.button?.imagePosition = .imageLeft
         updateTitle()
         updates = monitor.objectWillChange.receive(on: RunLoop.main).sink { [weak self] in
             self?.updateTitle()
@@ -54,8 +54,10 @@ final class BotteryApp: NSObject, NSApplicationDelegate {
     }
 
     private func updateTitle() {
-        item.button?.title = monitor.title
-        item.button?.setAccessibilityLabel("Bottery, \(monitor.title) remaining")
+        let title = monitor.title
+        item.button?.title = title
+        item.button?.imagePosition = title.isEmpty ? .imageOnly : .imageLeft
+        item.button?.setAccessibilityLabel(title.isEmpty ? "Bottery, no accounts" : "Bottery, \(title) remaining")
     }
 
     @objc private func toggle() {
@@ -65,6 +67,7 @@ final class BotteryApp: NSObject, NSApplicationDelegate {
             return
         }
         dropdown.show(below: window, on: screen)
+        Task { await monitor.refresh(.dropdownOpened) }
     }
 
     @objc private func wake() {
@@ -75,7 +78,6 @@ final class BotteryApp: NSObject, NSApplicationDelegate {
 struct Dashboard: View {
     @ObservedObject var monitor: Monitor
     @State private var managing = false
-    @State private var listHeight: CGFloat = 360
     @State private var hoveredPin: String?
     @FocusState private var focusedPin: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -84,19 +86,17 @@ struct Dashboard: View {
         VStack(spacing: 0) {
             header
             Divider().padding(.horizontal, 16)
-            if managing {
+            if managing || monitor.accounts.isEmpty {
                 Accounts(monitor: monitor).padding(16)
             } else {
-                summary
-                if !monitor.accounts.isEmpty {
-                    accountList
-                }
-                Divider().padding(.horizontal, 16)
-                footer
+                accountList(monitor.pins).padding(.bottom, 5)
             }
         }
         .frame(width: 358)
         .fixedSize()
+        .onChange(of: monitor.accounts.isEmpty) { _, empty in
+            if empty { managing = false }
+        }
     }
 
     private var header: some View {
@@ -108,125 +108,102 @@ struct Dashboard: View {
             Spacer()
             if managing {
                 Button("Done") { managing = false }
-            } else {
-                Button { Task { await monitor.refresh() } } label: {
-                    Image(systemName: "arrow.clockwise").frame(width: 22, height: 22).offset(y: -1)
+            } else if !monitor.accounts.isEmpty {
+                if let warning = monitor.reportingWarning {
+                    ReportingWarningButton(message: warning)
                 }
-                .disabled(monitor.refreshing).accessibilityLabel("Refresh usage").help("Refresh usage")
                 Button { managing = true } label: {
                     Image(systemName: "person.crop.circle.badge.plus").frame(width: 22, height: 22)
                 }
-                .accessibilityLabel("Manage accounts").help("Manage accounts")
+                .keyboardShortcut(",")
+                .accessibilityLabel("Manage accounts").help("Manage accounts (⌘,)")
             }
+            if !monitor.accounts.isEmpty {
+                Divider().frame(height: 14)
+            }
+            Button { NSApp.terminate(nil) } label: {
+                Image(systemName: "power").frame(width: 22, height: 22)
+            }
+            .keyboardShortcut("q")
+            .accessibilityLabel("Quit Bottery").help("Quit Bottery (⌘Q)")
         }
         .buttonStyle(.borderless)
         .padding(.horizontal, 15).frame(height: 44)
     }
 
-    private var summary: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                HStack(spacing: 8) {
-                    Text(monitor.balanceLabel()).font(.system(size: 30, weight: .semibold, design: .rounded))
-                    Text("left overall").foregroundStyle(.secondary)
-                    Spacer()
-                }
-                .contentShape(Rectangle())
-                .help(monitor.balanceHelp())
-                pin("", title: "Show combined usage in menu bar")
-            }
-            .contentShape(Rectangle())
-            .onHover { trackPin("", hovering: $0) }
-            let count = monitor.readings.count
-            if monitor.accounts.isEmpty {
-                Text("Add a profile to see your remaining usage.").foregroundStyle(.secondary)
-            } else if count < monitor.accounts.count {
-                Text("* \(count) of \(monitor.accounts.count) accounts reporting").foregroundStyle(.orange)
-            }
-            if monitor.readings.values.contains(where: \.isLastKnown) {
-                Text("Includes last reported Claude limits").foregroundStyle(.secondary)
-            }
-        }
-        .font(.callout).padding(.horizontal, 16).padding(.vertical, 9)
-    }
-
-    private var accountList: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                if !monitor.durations.isEmpty,
-                   monitor.durations.count > 1 || monitor.accounts.count > 1 || Int(monitor.pinned) != nil {
-                    durationSummary.padding(.bottom, 9)
-                }
-                ForEach(monitor.accounts) { account in
-                    Divider()
-                    accountRow(account)
-                }
-            }
-            .padding(.horizontal, 16)
-            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { listHeight = $0 }
-        }
-        .frame(height: min(listHeight, 390))
-        .scrollBounceBehavior(.basedOnSize)
-    }
-
-    private var durationSummary: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            ForEach(monitor.durations, id: \.self) { minutes in
-                HStack(spacing: 0) {
-                    Text(Window.name(for: minutes))
-                    Spacer(minLength: 4)
-                    pin(String(minutes), title: "Pin \(Window.name(for: minutes)) average")
-                    Text(monitor.balanceLabel(minutes: minutes)).monospacedDigit().bold()
-                }
-                .contentShape(Rectangle())
-                .help(monitor.balanceHelp(minutes: minutes))
-                .onHover { trackPin(String(minutes), hovering: $0) }
-            }
-        }
-    }
-
-    private func accountRow(_ account: Account) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(account.provider.rawValue).fontWeight(.semibold)
-                Text(account.name).foregroundStyle(.secondary).lineLimit(1)
-                Spacer()
-                pin(account.id.uuidString, title: "Show \(account.name) in menu bar")
-            }
-            if let reading = monitor.readings[account.id] {
-                let age = reading.updated.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))
-                let update = reading.isLastKnown ? "Last reported \(age)" : "Updated \(age)"
-                ForEach(Array(reading.windows.enumerated()), id: \.offset) { _, window in
-                    VStack(spacing: 3) {
-                        HStack(spacing: 8) {
-                            Text(window.name)
-                            Spacer()
-                            if let reset = window.reset {
-                                TimelineView(.everyMinute) { context in
-                                    Text(window.resetCountdown(at: context.date) ?? "")
-                                        .monospacedDigit().foregroundStyle(.secondary)
-                                }
-                                .help(reset.formatted(date: .complete, time: .shortened))
-                            }
-                            Text(percent(window.remaining))
-                                .monospacedDigit().fontWeight(.medium)
-                                .frame(minWidth: 36, alignment: .trailing)
-                        }.font(.callout)
-                        ProgressView(value: window.remaining, total: 100)
-                            .tint(window.remaining <= 15 ? .orange : .accentColor)
-                            .accessibilityLabel("\(window.name) remaining")
-                            .contentShape(Rectangle())
-                            .help(update)
+    private func accountList(_ pins: MenuBarPins) -> some View {
+        let rows = VStack(alignment: .leading, spacing: 0) {
+            if !pins.combined.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Combined").fontWeight(.semibold)
+                    ForEach(pins.combined) { limit in
+                        let help = monitor.balanceHelp(minutes: limit.minutes)
+                        limitRow(limit, owner: "Combined", help: help, pins: pins)
+                            .help(help)
                     }
                 }
-            } else {
-                Text(monitor.errors[account.id] ?? "Checking usage…").font(.callout).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 9)
+                Divider()
+            }
+            ForEach(monitor.accounts) { account in
+                if account.id != monitor.accounts.first?.id { Divider() }
+                VStack(alignment: .leading, spacing: 6) {
+                    AccountHeading(account: account) { try monitor.rename(account.id, to: $0) }
+                    if let reading = monitor.readings[account.id] {
+                        if reading.isLastKnown {
+                            Text("Last reported Claude limits").font(.callout).foregroundStyle(.secondary)
+                        }
+                        let age = reading.updated.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))
+                        let update = reading.isLastKnown ? "Last reported \(age)" : "Updated \(age)"
+                        ForEach(pins.individual[account.id] ?? []) { limit in
+                            limitRow(limit, owner: account.displayName, help: update, pins: pins)
+                        }
+                    } else {
+                        Text(monitor.errors[account.id] ?? "Checking usage…").font(.callout).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.vertical, 9)
             }
         }
-        .padding(.vertical, 9)
+        .padding(.horizontal, 16)
+        return ViewThatFits(in: .vertical) {
+            rows.fixedSize(horizontal: false, vertical: true)
+            ScrollView { rows }.frame(height: 440)
+        }
+        .frame(maxHeight: 440)
+    }
+
+    private func limitRow(
+        _ limit: MenuBarPins.Limit, owner: String, help: String, pins: MenuBarPins
+    ) -> some View {
+        VStack(spacing: 3) {
+            HStack(spacing: 8) {
+                Text(limit.name)
+                Spacer()
+                if let window = limit.source, let reset = window.reset {
+                    TimelineView(.everyMinute) { context in
+                        Text(window.resetCountdown(at: context.date) ?? "")
+                            .monospacedDigit().foregroundStyle(.secondary)
+                    }
+                    .help(reset.formatted(date: .complete, time: .shortened))
+                }
+                HStack(spacing: 0) {
+                    if pins.canSwitch {
+                        pinButton(limit.id, title: "Show \(owner) · \(limit.name) in menu bar", selected: pins.selected?.id == limit.id)
+                    }
+                    Text(percent(limit.remaining)).monospacedDigit().fontWeight(.medium)
+                }
+                .frame(minWidth: pins.canSwitch ? 54 : 36, alignment: .trailing)
+            }.font(.callout)
+            ProgressView(value: limit.remaining, total: 100)
+                .tint(limit.remaining <= 15 ? .orange : .accentColor)
+                .accessibilityLabel("\(owner) · \(limit.name) remaining")
+                .contentShape(Rectangle())
+                .help(help)
+        }
         .contentShape(Rectangle())
-        .onHover { trackPin(account.id.uuidString, hovering: $0) }
+        .onHover { trackPin(limit.id, hovering: $0) }
     }
 
     private func trackPin(_ id: String, hovering: Bool) {
@@ -234,8 +211,7 @@ struct Dashboard: View {
         else if hoveredPin == id { hoveredPin = nil }
     }
 
-    private func pin(_ id: String, title: String) -> some View {
-        let selected = monitor.pinned == id
+    private func pinButton(_ id: String, title: String, selected: Bool) -> some View {
         let visible = selected || hoveredPin == id || focusedPin == id
         return Button { monitor.pinned = id } label: {
             Image(systemName: selected ? "pin.fill" : "pin")
@@ -251,35 +227,95 @@ struct Dashboard: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
         .help(title)
     }
+}
 
-    private var footer: some View {
-        VStack(spacing: 0) {
-            MenuAction(title: "Manage accounts…", key: ",") { managing = true }
-            MenuAction(title: "Quit Bottery", key: "q") { NSApp.terminate(nil) }
-        }.padding(6)
+private struct AccountHeading: View {
+    let account: Account
+    let rename: (String) throws -> Void
+    @State private var hovering = false
+    @FocusState private var labelFocused: Bool
+    @State private var editing = false
+    @State private var draft = ""
+    @State private var error: String?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        if editing {
+            VStack(alignment: .leading) {
+                HStack {
+                    Text(account.provider.rawValue).fontWeight(.semibold)
+                    TextField("Account label", text: $draft)
+                        .textFieldStyle(.roundedBorder)
+                        .focused($focused)
+                        .task {
+                            await Task.yield()
+                            focused = true
+                        }
+                        .onSubmit(save)
+                        .onExitCommand { editing = false }
+                        .onChange(of: focused) { _, active in
+                            if !active && editing { save() }
+                        }
+                    Button("Save label", systemImage: "checkmark", action: save)
+                        .labelStyle(.iconOnly).buttonStyle(.borderless)
+                }
+                if let error {
+                    Text(error).font(.callout).foregroundStyle(.orange)
+                }
+            }
+        } else {
+            Button {
+                hovering = false
+                draft = account.displayLabel ?? ""
+                error = nil
+                editing = true
+            } label: {
+                HStack {
+                    Text(account.provider.rawValue).fontWeight(.semibold).fixedSize()
+                    if let label = account.displayLabel {
+                        Text(label).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Image(systemName: "pencil")
+                        .foregroundStyle(.secondary)
+                        .opacity(hovering || labelFocused ? 1 : 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .focused($labelFocused)
+            .onHover { hovering = $0 }
+            .accessibilityLabel("Edit label for \(account.displayName)")
+            .help("Click to edit the account label")
+        }
+    }
+
+    private func save() {
+        do {
+            try rename(draft)
+            editing = false
+        } catch {
+            self.error = error.localizedDescription
+        }
     }
 }
 
-private struct MenuAction: View {
-    let title: String
-    let key: Character
-    let action: () -> Void
-    @State private var hovering = false
+private struct ReportingWarningButton: View {
+    let message: String
+    @State private var showingDetails = false
 
     var body: some View {
-        Button(action: action) {
-            HStack {
-                Text(title)
-                Spacer()
-                Text("⌘" + key.uppercased()).foregroundStyle(.secondary).accessibilityHidden(true)
-            }
-            .padding(.horizontal, 10).frame(height: 26)
-            .contentShape(Rectangle())
+        Button { showingDetails.toggle() } label: {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+                .frame(width: 22, height: 22)
         }
-        .buttonStyle(.plain)
-        .keyboardShortcut(KeyEquivalent(key))
-        .foregroundStyle(hovering ? Color(nsColor: .selectedMenuItemTextColor) : .primary)
-        .background(hovering ? Color(nsColor: .selectedContentBackgroundColor) : .clear, in: RoundedRectangle(cornerRadius: 9))
-        .onHover { hovering = $0 }
+        .accessibilityLabel(message)
+        .help(message)
+        .popover(isPresented: $showingDetails, arrowEdge: .top) {
+            Text(message)
+                .frame(width: 224, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(12)
+        }
     }
 }

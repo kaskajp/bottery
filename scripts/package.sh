@@ -1,11 +1,21 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-swift build -c release
+sdk=$(xcrun --sdk macosx --show-sdk-path)
+sdk_version=$(xcrun --sdk macosx --show-sdk-version)
+# Without an explicit Clang sysroot, SwiftPM can record the deployment target as the SDK.
+swift build -c release --sdk "$sdk" -Xswiftc -Xclang-linker -Xswiftc "-isysroot$sdk"
+binary="$(swift build -c release --sdk "$sdk" --show-bin-path)/Bottery"
+linked_sdk=$(xcrun vtool -show-build "$binary" | awk '$1 == "sdk" { print $2 }')
+if [[ "$linked_sdk" != "$sdk_version" ]]; then
+    echo "Expected macOS SDK $sdk_version, but Bottery linked against $linked_sdk" >&2
+    exit 1
+fi
+
 app=dist/Bottery.app
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 # Replacing the inode keeps a running copy's signed pages intact.
-cp "$(swift build -c release --show-bin-path)/Bottery" "$app/Contents/MacOS/Bottery.next"
+cp "$binary" "$app/Contents/MacOS/Bottery.next"
 mv -f "$app/Contents/MacOS/Bottery.next" "$app/Contents/MacOS/Bottery"
 cp assets/Bottery.icns Distribution/PrivacyInfo.xcprivacy "$app/Contents/Resources/"
 cat > "$app/Contents/Info.plist" <<'PLIST'
@@ -19,7 +29,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>
 <key>CFBundleShortVersionString</key><string>0.1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleVersion</key><string>2</string>
 </dict></plist>
 PLIST
 codesign --force --options runtime --sign "${SIGNING_IDENTITY:--}" "$app"

@@ -8,6 +8,14 @@ final class Dropdown: NSPanel {
 
     override var canBecomeKey: Bool { true }
 
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown, let editor = firstResponder as? NSTextView, editor.isFieldEditor,
+           !editor.visibleRect.contains(editor.convert(event.locationInWindow, from: nil)) {
+            makeFirstResponder(nil)
+        }
+        super.sendEvent(event)
+    }
+
     init(monitor: Monitor) {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         backgroundColor = .clear
@@ -75,6 +83,8 @@ final class Dropdown: NSPanel {
     }
 
     func handleOutsideClick(_ event: NSEvent, button: NSRect?) {
+        // macOS delivers clicks in the system file picker to the global event monitor.
+        if NSApp.modalWindow is NSOpenPanel { return }
         // The menu bar forwards the same click to the status item on mouse-up.
         let point = event.window?.convertPoint(toScreen: event.locationInWindow) ?? event.locationInWindow
         if event.type == .leftMouseDown, button?.contains(point) == true { return }

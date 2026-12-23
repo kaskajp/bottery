@@ -7,6 +7,7 @@ let package = Package(
     targets: [
         .target(name: "Quota"),
         .executableTarget(name: "Bottery", dependencies: ["Quota"]),
+        .testTarget(name: "BotteryTests", dependencies: ["Bottery", "Quota"]),
         .testTarget(name: "QuotaTests", dependencies: ["Quota"])
     ]
 )

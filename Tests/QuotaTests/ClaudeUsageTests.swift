@@ -41,7 +41,7 @@ private func report(_ text: String) throws -> Data {
 
 @Test func costOnlyAndFailedReportsCannotSubstituteForPlanLimits() throws {
     let cost = try report("Estimated cost: $0.0000\nUsage: 0 input, 0 output\nCurrent week (Sonnet): 0% used")
-    #expect(throws: ClaudeUsageError.noLimits) { try Claude.parseUsage(cost, at: checked) }
+    #expect(throws: ReadingError.noPlanLimits) { try Claude.parseUsage(cost, at: checked) }
     let failure = Data(#"{"is_error":true,"result":"Current session: 0% used"}"#.utf8)
     #expect(throws: ClaudeUsageError.unavailable) { try Claude.parseUsage(failure, at: checked) }
     let invalid = try report("Current session: 101% used")

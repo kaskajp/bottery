@@ -13,19 +13,10 @@ if CommandLine.arguments.dropFirst().first == "--check" {
     }
 }
 
-if CommandLine.arguments.count >= 3, CommandLine.arguments[1] == "--capture" {
-    umask(0o077)
-    let source = Claude(directory: URL(fileURLWithPath: CommandLine.arguments[2]))
-    let data = FileHandle.standardInput.readDataToEndOfFile()
-    if CommandLine.arguments.last == "--pipe" { FileHandle.standardOutput.write(data) }
-    do {
-        let configDirectory = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"]
-        guard let profile = source.activeProfile(configDirectory: configDirectory),
-              try Account.saved()?.contains(where: { $0.url.path == profile.directory.path && $0.capturingClaude }) == true
-        else { exit(0) }
-        try profile.capture(data, at: Date())
-    } catch {
-        FileHandle.standardError.write(Data("Bottery could not update Claude limits.\n".utf8))
+// Running Claude Code sessions can retain the old command until they restart.
+if CommandLine.arguments.dropFirst().first == "--capture" {
+    if CommandLine.arguments.last == "--pipe" {
+        FileHandle.standardOutput.write(FileHandle.standardInput.readDataToEndOfFile())
     }
     exit(0)
 }

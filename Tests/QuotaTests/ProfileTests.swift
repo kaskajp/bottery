@@ -30,6 +30,7 @@ private struct Profiles {
     let personal = try profiles.make(".claude", marker: "settings.json")
     let work = try profiles.make(".claude-work", marker: ".credentials.json")
     let other = try profiles.make(".config/claude/accounts/other", marker: ".claude.json")
+    try Data(#"{"hasCompletedOnboarding":true}"#.utf8).write(to: other.appending(path: ".claude.json"))
     _ = try profiles.make("repo/.claude", marker: "settings.json")
     let found = Provider.claude.profiles(home: profiles.home, environment: [:])
     #expect(found.map(\.path) == [personal.path, work.path, other.path])
@@ -42,45 +43,52 @@ private struct Profiles {
     #expect(Provider.claude.profiles(home: profiles.home, environment: [:]).isEmpty)
 }
 
-@Test func sharedStatusCommandRoutesReadingsToTheActiveClaudeProfile() throws {
+@Test func claudeUsesHomeStateOnlyForTheDefaultProfile() throws {
     let profiles = Profiles()
     defer { try? FileManager.default.removeItem(at: profiles.home) }
-    let standard = Claude(directory: try profiles.make(".claude", marker: "settings.json"))
-    let personal = Claude(directory: try profiles.make(".claude-personal", marker: ".claude.json"))
-    try FileManager.default.createSymbolicLink(
-        at: personal.directory.appending(path: "settings.json"),
-        withDestinationURL: standard.directory.appending(path: "settings.json")
-    )
-    let regularSession = try #require(personal.activeProfile(configDirectory: nil, home: profiles.home))
-    let personalSession = try #require(standard.activeProfile(configDirectory: personal.directory.path))
-    let date = Date(timeIntervalSince1970: 1_800_000_000)
-    try regularSession.capture(Data(#"{"rate_limits":{"seven_day":{"used_percentage":15}}}"#.utf8), at: date)
-    try personalSession.capture(Data(#"{"rate_limits":{"seven_day":{"used_percentage":67}}}"#.utf8), at: date)
-    #expect(try Reading.file(Data(contentsOf: standard.feed), at: date).remaining == 85)
-    #expect(try Reading.file(Data(contentsOf: personal.feed), at: date).remaining == 33)
+    let standard = profiles.home.appending(path: ".claude")
+    try FileManager.default.createDirectory(at: standard, withIntermediateDirectories: true)
+    try Data(#"{"oauthAccount":{}}"#.utf8).write(to: profiles.home.appending(path: ".claude.json"))
+    _ = try profiles.make(".claude-unused", marker: ".claude.json")
+    let found = Provider.claude.profiles(home: profiles.home, environment: [:])
+    #expect(found.map(\.path) == [standard.resolvingSymlinksInPath().path])
 }
 
-@Test func unrelatedClaudeSettingsCannotRedirectAReading() throws {
+@Test func genericConfigFilesAloneDoNotIdentifyArbitraryFolders() async throws {
     let profiles = Profiles()
     defer { try? FileManager.default.removeItem(at: profiles.home) }
-    let standard = Claude(directory: try profiles.make(".claude", marker: "settings.json"))
-    let unrelated = try profiles.make(".claude-other", marker: "settings.json")
-    #expect(standard.activeProfile(configDirectory: unrelated.path) == nil)
-    #expect(standard.activeProfile(configDirectory: ".claude-other") == nil)
+    let folder = try profiles.make("backup", marker: "settings.json")
+    try Data().write(to: folder.appending(path: "config.toml"))
+    #expect(await !Provider.codex.recognizesProfile(at: folder))
+    #expect(await !Provider.claude.recognizesProfile(at: folder))
 }
 
-@Test func enablingThroughASymlinkAndDisablingFromAnotherProfilePreservesTheLink() throws {
+@Test func restoringSharedSettingsRemovesOnlyBotterysCommandAndPreservesTheLink() throws {
     let profiles = Profiles()
     defer { try? FileManager.default.removeItem(at: profiles.home) }
     let standard = Claude(directory: try profiles.make(".claude", marker: "settings.json"))
     let personal = Claude(directory: try profiles.make(".claude-personal's folder", marker: ".claude.json"))
     let target = standard.directory.appending(path: "settings.json")
-    try Data(#"{"theme":"dark"}"#.utf8).write(to: target)
     let link = personal.directory.appending(path: "settings.json")
     try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
-    try personal.connect(executable: profiles.home.appending(path: "Bottery"))
-    #expect(standard.connected)
-    try standard.disconnect()
+    let path = personal.directory.path.replacingOccurrences(of: "'", with: "'\\''")
+    let command = "# Bottery status line\n'/Applications/Bottery' --capture '\(path)'"
+    let config: [String: Any] = ["theme": "dark", "statusLine": ["type": "command", "command": command]]
+    try JSONSerialization.data(withJSONObject: config).write(to: target)
+    try personal.restoreLegacyStatusLine()
+    try standard.restoreLegacyStatusLine()
     #expect(try FileManager.default.destinationOfSymbolicLink(atPath: link.path) == target.path)
     #expect(try JSONSerialization.jsonObject(with: Data(contentsOf: target)) as? [String: String] == ["theme": "dark"])
+}
+
+@Test func editedBotteryCommandIsLeftIntact() throws {
+    let profiles = Profiles()
+    defer { try? FileManager.default.removeItem(at: profiles.home) }
+    let profile = Claude(directory: try profiles.make(".claude", marker: "settings.json"))
+    let settings = profile.directory.appending(path: "settings.json")
+    let command = "# Bottery status line\n'/Applications/Bottery' --capture '/profile' && echo 'custom'"
+    let data = try JSONSerialization.data(withJSONObject: ["statusLine": ["type": "command", "command": command]])
+    try data.write(to: settings)
+    #expect(throws: CocoaError.self) { try profile.restoreLegacyStatusLine() }
+    #expect(try Data(contentsOf: settings) == data)
 }

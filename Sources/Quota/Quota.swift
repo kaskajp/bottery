@@ -37,16 +37,14 @@ public struct Window: Codable, Equatable, Sendable {
 }
 
 public enum ReadingError: Error, LocalizedError {
-    case invalid, login, timedOut, missingCLI, claudeDisabled, waiting, claudeExpired, stale
+    case invalid, noPlanLimits, login, timedOut, missingCLI, stale
     public var errorDescription: String? {
         switch self {
         case .invalid: "No supported limits in this reading."
+        case .noPlanLimits: "No plan limits reported. API-only accounts aren’t supported."
         case .login: "Check your Codex sign-in and connection."
-        case .timedOut: "Codex took too long. Try refreshing."
+        case .timedOut: "Codex took too long. Try again."
         case .missingCLI: "Install the Codex CLI and sign in with ChatGPT."
-        case .claudeDisabled: "Turn on automatic refresh in Manage accounts."
-        case .waiting: "Send a prompt in a new Claude Code session for this profile."
-        case .claudeExpired: "Last reading expired. Send a prompt in this Claude Code profile to refresh its limits."
         case .stale: "Reading expired. Waiting for fresh limits."
         }
     }
@@ -79,7 +77,7 @@ public struct Reading: Sendable {
             guard let reset = window.reset else { return !old }
             return reset > now
         }
-        guard !active.isEmpty else { throw ReadingError.claudeExpired }
+        guard !active.isEmpty else { throw ReadingError.stale }
         var snapshot = try Reading(active, updated: updated, accountID: accountID)
         snapshot.isLastKnown = old || refreshFailed || isLastKnown
         return snapshot
@@ -111,12 +109,14 @@ public struct Reading: Sendable {
                 }
                 let primary, secondary: Entry?
             }
-            let rateLimits: Limits
+            let rateLimits: Limits?
             let accountId: String?
             let ordinaryUsageAllowed: Bool?
         }
         let response = try JSONDecoder().decode(Response.self, from: data)
-        let limits = response.rateLimits
+        guard let limits = response.rateLimits, limits.primary != nil || limits.secondary != nil else {
+            throw ReadingError.noPlanLimits
+        }
         var windows = try [limits.primary, limits.secondary].compactMap { $0 }.map {
             try Window(minutes: $0.windowDurationMins ?? 0, used: $0.usedPercent, reset: $0.resetsAt)
         }
@@ -124,45 +124,5 @@ public struct Reading: Sendable {
             windows.append(try Window(minutes: 0, used: 100, reset: nil))
         }
         return try Reading(windows, updated: date, accountID: response.accountId)
-    }
-
-    public static func claude(_ data: Data, at date: Date) throws -> Reading {
-        struct Status: Decodable {
-            struct Entry: Decodable {
-                let used_percentage: Double
-                let resets_at: Double?
-            }
-            struct Limits: Decodable {
-                let five_hour, one_day, seven_day: Entry?
-            }
-            let rate_limits: Limits
-        }
-        let status = try JSONDecoder().decode(Status.self, from: data)
-        let limits = status.rate_limits
-        let pairs = [(300, limits.five_hour), (1440, limits.one_day), (10080, limits.seven_day)]
-        let windows = try pairs.compactMap { minutes, entry -> Window? in
-            guard let limit = entry else { return nil }
-            return try Window(minutes: minutes, used: limit.used_percentage, reset: limit.resets_at)
-        }
-        return try Reading(windows, updated: date)
-    }
-
-    private struct Item: Codable {
-        let minutes: Int
-        let usedPercent: Double
-        let resetsAt: Double?
-    }
-
-    public static func file(_ data: Data, at date: Date) throws -> Reading {
-        let items = try JSONDecoder().decode([Item].self, from: data)
-        return try Reading(items.map {
-            try Window(minutes: $0.minutes, used: $0.usedPercent, reset: $0.resetsAt)
-        }, updated: date)
-    }
-
-    public func export() throws -> Data {
-        return try JSONEncoder().encode(windows.map {
-            Item(minutes: $0.minutes, usedPercent: 100 - $0.remaining, resetsAt: $0.reset?.timeIntervalSince1970)
-        })
     }
 }
