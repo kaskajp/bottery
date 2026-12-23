@@ -10,6 +10,9 @@ final class BotteryApp: NSObject, NSApplicationDelegate {
     private var updates: AnyCancellable?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DIRECT_DOWNLOAD
+        AppUpdates.shared.start()
+        #endif
         monitor.start()
         installEditMenu()
         configureStatusItem()
@@ -107,6 +110,9 @@ extension BotteryApp: @MainActor NSStatusItemExpandedInterfaceDelegate {
 
 struct Dashboard: View {
     @ObservedObject var monitor: Monitor
+    #if DIRECT_DOWNLOAD
+    @ObservedObject private var appUpdates = AppUpdates.shared
+    #endif
     @State private var managing = false
     @State private var hoveredPin: String?
     @FocusState private var focusedPin: String?
@@ -142,8 +148,22 @@ struct Dashboard: View {
                         .padding(2)
                 }
                 .accessibilityLabel("Bottery website")
+                #if DIRECT_DOWNLOAD
+                .help("Open bottery.4z.nu · Right-click for updates")
+                .contextMenu {
+                    Button("Check for Updates…", action: appUpdates.check)
+                    Toggle("Automatically Check for Updates", isOn: $appUpdates.automatic)
+                }
+                #else
                 .help("Open bottery.4z.nu")
+                #endif
             }
+            #if DIRECT_DOWNLOAD
+            if appUpdates.available {
+                Button("Update available…", action: appUpdates.check)
+                    .padding(.horizontal, 4)
+            }
+            #endif
             Spacer()
             if managing {
                 Button { managing = false } label: {

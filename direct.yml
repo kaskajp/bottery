@@ -1,0 +1,22 @@
+include:
+  - project.yml
+targets:
+  Bottery:
+    sources:
+      - path: .build/Sparkle/Sparkle-LICENSE.txt
+        buildPhase: resources
+    dependencies:
+      - framework: .build/Sparkle/Sparkle.framework
+        embed: true
+    settings:
+      ENABLE_APP_SANDBOX: NO
+      CODE_SIGN_ENTITLEMENTS: ""
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) DIRECT_DOWNLOAD
+    info:
+      properties:
+        SUFeedURL: https://bottery.4z.nu/appcast.xml
+        SUPublicEDKey: kYNlkxh9lTpUwjCkh667SdQt6C3wu6M9+WREYQVInIk=
+        SURequireSignedFeed: true
+        SUVerifyUpdateBeforeExtraction: true
+        SURequireFeedBundleIdentifier: true
+        SUEnableAutomaticChecks: true

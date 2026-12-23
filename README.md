@@ -6,11 +6,17 @@ See how much Claude Code and ChatGPT Codex usage you have left, right in the Mac
 
 Click the robot for each account’s limits and reset countdowns. Pin an individual limit or a combined average to the menu bar. Bottery reads the windows your providers report, including five-hour, daily and weekly limits when available.
 
-**[Try the interactive demo](https://bottery.4z.nu/#demo)** · [Build from source](#build-from-source) · [Connect accounts](#connect-accounts) · [Privacy](#privacy) · [Contribute](CONTRIBUTING.md)
+**[Download the Mac beta](https://github.com/kaskajp/bottery/issues/1)** · [Try the interactive demo](https://bottery.4z.nu/#demo) · [Build from source](#build-from-source) · [Connect accounts](#connect-accounts) · [Privacy](#privacy) · [Contribute](CONTRIBUTING.md)
+
+## Install and update
+
+Download the ZIP for Apple silicon and Intel, unzip it and move Bottery to **Applications**. If you have Beta 4 or earlier, quit it and replace it manually once.
+
+Starting with Beta 5, the direct download checks for updates automatically. Click **Update available…** in the dropdown to review an update before installing. Right-click the Bottery logo in the dropdown to check manually or turn automatic checks on or off.
 
 ## Build from source
 
-You need macOS 14 or later and Xcode with Swift 6. The app has no third-party Swift dependencies.
+You need macOS 14 or later and Xcode with Swift 6. The local build has no third-party Swift dependencies.
 
 ```sh
 git clone https://github.com/kaskajp/bottery.git
@@ -57,13 +63,13 @@ Bottery checks accounts every five minutes and when your Mac wakes up. Opening t
 
 ## Privacy
 
-Bottery stores profile labels, paths and your menu bar selection in macOS preferences. Bottery uses existing local sign-ins. The provider tools contact their respective services. Bottery keeps parsed readings in memory and sends no account data to the Bottery website.
+Bottery stores profile labels, paths and your menu bar selection in macOS preferences. Bottery uses existing local sign-ins. The provider tools contact their respective services. Bottery keeps parsed readings in memory and sends no account data to the Bottery website. The direct build uses [Sparkle](https://sparkle-project.org/) to check the update feed at bottery.4z.nu and downloads updates from GitHub Releases. These requests contain no provider credentials or usage readings.
 
 ## Contributing
 
 See the [contributor guide](CONTRIBUTING.md) for the code layout, checks and how to report bugs without sharing private data.
 
-The local build is the functional development path. See [TestFlight preparation](Distribution/README.md) for the sandboxed archive and known provider limitations.
+See [distribution builds](Distribution/README.md) for the Sparkle-enabled direct download and the sandboxed compatibility archive.
 
 ## License
 
