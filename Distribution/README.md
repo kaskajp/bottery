@@ -4,9 +4,29 @@
 
 Use Xcode 26 or newer and XcodeGen. Run `scripts/archive-direct.sh` to build a universal archive at `dist/Bottery-direct.xcarchive`. This checks the pinned Sparkle distribution against its SHA-256 digest and embeds the framework and its license. The development package and sandbox archive exclude Sparkle.
 
-The release archive uses [direct.yml](../direct.yml) on top of [project.yml](../project.yml). Increment the build number for every release, including betas with the same marketing version. Keep the local build number in [scripts/package.sh](../scripts/package.sh) in sync.
+### Release from a maintainer Mac
 
-For distribution, export with Developer ID, notarize, staple the ticket to the app and create the final ZIP. Generate a signed appcast from this exact ZIP using Sparkle’s [publishing tools](https://sparkle-project.org/documentation/). Verify the feed and archive signatures before publishing. The feed and application bundle identifier must match the installed app. Forks distributing their own builds need their own bundle identifier, update URL and public verification key.
+The [release command](../scripts/release.py) publishes the app to GitHub Releases and the signed Sparkle feed to the `updates` branch. Installed copies follow that feed. The website download, website content and beta testing issue are managed separately.
+
+Install Python 3.9 or later, Pandoc, XcodeGen and GitHub CLI. Sign in to GitHub CLI with access to the release repository. Keep the following settings on the release Mac.
+
+- Sign in to the distributing team in Xcode. Save the Developer ID export settings from Xcode at `~/Library/Application Support/Bottery/Release/ExportOptions.plist` with file permissions `600`. Use the intended team and the `developer-id` export method.
+- Use `xcrun notarytool store-credentials` to configure the local Keychain profile named after the bundle identifier. Use the same team as the Developer ID export.
+- Keep the existing Sparkle signing key in Keychain under the bundle identifier. The command checks its public key against the archived app before submission. Forks must use their own signing keys, bundle identifier, repository and feed URL.
+
+### Prepare and review
+
+1. Write one Markdown file such as `releases/1.0.1.md`. Describe user-visible changes without a title. Use paragraphs, lists and HTTPS links. Review it for private information before committing. The Markdown becomes the GitHub release body and Pandoc renders the same text into the signed Sparkle feed.
+2. Run `scripts/release.py 1.0.1 --prepare`. This fetches the published feed branch, increments the build number, updates [project.yml](../project.yml) and renders `dist/previews/1.0.1.html`. Omit the flag for a local preview using the last fetched feed. For a prerelease, use a version like `1.0.1-beta.1`. Every published build reaches the same update channel.
+3. Review the notes, version and app changes. Run `python3 -m unittest discover -s scripts` and `swift test`. After approval, commit the reviewed files and push to main.
+
+### Publish
+
+From a clean, synchronized main checkout, run `scripts/release.py 1.0.1 --publish` after release approval. It tests and builds the universal app, exports with Developer ID, submits it to Apple, staples and validates the ticket, then creates the ZIP and checksum. It signs and verifies the feed and archive before publishing. The GitHub tag targets the reviewed commit. Only the ZIP and checksum are uploaded as release assets.
+
+The command verifies the public downloads byte for byte before pushing the single-file feed commit. It allows several minutes for caching and verifies the live feed against the signed original. Keep `dist/releases/1.0.1/` until verification succeeds.
+
+If the GitHub upload succeeded but the feed push did not, investigate the failure and run `scripts/release.py 1.0.1 --resume` from the same commit with those files intact. If the feed was already pushed, compare the live response with the generated XML before announcing the release. Never overwrite a published tag or force-push the feed.
 
 ## TestFlight (deferred)
 

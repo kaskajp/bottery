@@ -110,8 +110,10 @@ extension BotteryApp: @MainActor NSStatusItemExpandedInterfaceDelegate {
 
 struct Dashboard: View {
     @ObservedObject var monitor: Monitor
+    let openings: PassthroughSubject<Void, Never>
     #if DIRECT_DOWNLOAD
     @ObservedObject private var appUpdates = AppUpdates.shared
+    @State private var updateBounce = false
     #endif
     @State private var managing = false
     @State private var hoveredPin: String?
@@ -158,21 +160,29 @@ struct Dashboard: View {
                 .help("Open bottery.4z.nu")
                 #endif
             }
+            Spacer()
+            if !managing, !monitor.accounts.isEmpty, let warning = monitor.reportingWarning {
+                ReportingWarningButton(message: warning)
+            }
             #if DIRECT_DOWNLOAD
             if appUpdates.available {
-                Button("Update available…", action: appUpdates.check)
-                    .padding(.horizontal, 4)
+                Button(action: appUpdates.check) {
+                    Image(systemName: "arrow.up.circle")
+                        .symbolEffect(.bounce.up, value: updateBounce)
+                        .frame(width: 22, height: 22)
+                        .onReceive(openings) {
+                            if !reduceMotion { updateBounce.toggle() }
+                        }
+                }
+                .accessibilityLabel("Update available")
+                .help("Review available update")
             }
             #endif
-            Spacer()
             if managing {
                 Button { managing = false } label: {
                     Text("Done").padding(.horizontal, 5)
                 }
             } else if !monitor.accounts.isEmpty {
-                if let warning = monitor.reportingWarning {
-                    ReportingWarningButton(message: warning)
-                }
                 Button { managing = true } label: {
                     Image(systemName: "person.crop.circle.badge.plus")
                         .offset(y: 0.5)

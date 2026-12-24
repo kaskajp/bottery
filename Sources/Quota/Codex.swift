@@ -42,7 +42,9 @@ public enum Codex {
         func send(_ line: String) throws {
             try input.fileHandleForWriting.write(contentsOf: Data((line + "\n").utf8))
         }
-        try send(#"{"method":"initialize","id":1,"params":{"clientInfo":{"name":"bottery","version":"0.1.0"}}}"#)
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
+        let encodedVersion = String(decoding: try JSONEncoder().encode(version), as: UTF8.self)
+        try send(#"{"method":"initialize","id":1,"params":{"clientInfo":{"name":"bottery","version":\#(encodedVersion)}}}"#)
         for try await line in output.fileHandleForReading.bytes.lines {
             guard let json = try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
                   let id = json["id"] as? Int else { continue }

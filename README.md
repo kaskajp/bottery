@@ -6,13 +6,13 @@ See how much Claude Code and ChatGPT Codex usage you have left, right in the Mac
 
 Click the robot for each account’s limits and reset countdowns. Pin an individual limit or a combined average to the menu bar. Bottery reads the windows your providers report, including five-hour, daily and weekly limits when available.
 
-**[Download the Mac beta](https://github.com/kaskajp/bottery/issues/1)** · [Try the interactive demo](https://bottery.4z.nu/#demo) · [Build from source](#build-from-source) · [Connect accounts](#connect-accounts) · [Privacy](#privacy) · [Contribute](CONTRIBUTING.md)
+**[Download for Mac](https://github.com/kaskajp/bottery/releases/latest)** · [Try the interactive demo](https://bottery.4z.nu/#demo) · [Build from source](#build-from-source) · [Connect accounts](#connect-accounts) · [Privacy](#privacy) · [Contribute](CONTRIBUTING.md)
 
 ## Install and update
 
-Download the ZIP for Apple silicon and Intel, unzip it and move Bottery to **Applications**. If you have Beta 4 or earlier, quit it and replace it manually once.
+Download the universal ZIP for Apple silicon and Intel, unzip it and move Bottery to **Applications**. If you have Beta 4 or earlier, quit it and replace it manually once. Beta 5 users can click **Update available…** to upgrade.
 
-Starting with Beta 5, the direct download checks for updates automatically. Click **Update available…** in the dropdown to review an update before installing. Right-click the Bottery logo in the dropdown to check manually or turn automatic checks on or off.
+Bottery checks for updates automatically. Click the circled up arrow in the dropdown header to review an available update. The arrow stays visible even if you choose **Remind Me Later** or **Skip This Version**. Right-click the Bottery logo in the dropdown to check manually or turn automatic checks on or off.
 
 ## Build from source
 

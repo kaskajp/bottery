@@ -16,7 +16,8 @@ jobs:
         with:
           persist-credentials: false
       - run: swift test
-      - run: brew install xcodegen
+      - run: brew install xcodegen pandoc
+      - run: python3 -m unittest discover -s scripts
       - run: scripts/package.sh
       - run: scripts/archive.sh
       - run: scripts/archive-direct.sh

@@ -31,8 +31,8 @@ targets:
       - target: Quota
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: nu.4z.bottery
-      MARKETING_VERSION: 0.1.0
-      CURRENT_PROJECT_VERSION: 5
+      MARKETING_VERSION: 1.0.0
+      CURRENT_PROJECT_VERSION: 6
       ENABLE_HARDENED_RUNTIME: YES
       ENABLE_APP_SANDBOX: YES
       CODE_SIGN_ENTITLEMENTS: Distribution/Bottery.entitlements

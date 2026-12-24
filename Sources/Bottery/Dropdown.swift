@@ -1,7 +1,9 @@
+import Combine
 import SwiftUI
 
 @MainActor
 final class Dropdown: NSPanel {
+    private let openings = PassthroughSubject<Void, Never>()
     private var anchor = NSPoint.zero
     private var outsideClick: Any?
     private var onDismiss: (() -> Void)?
@@ -26,7 +28,7 @@ final class Dropdown: NSPanel {
         isReleasedWhenClosed = false
         level = .floating
         collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
-        let host = NSHostingController(rootView: Dashboard(monitor: monitor)
+        let host = NSHostingController(rootView: Dashboard(monitor: monitor, openings: openings)
             .onGeometryChange(for: CGSize.self, of: { $0.size }) { [weak self] size in
                 // Resizing during layout lets AppKit apply the height change twice to the glass.
                 DispatchQueue.main.async { self?.resize(to: size) }
@@ -79,6 +81,7 @@ final class Dropdown: NSPanel {
         anchor = NSPoint(x: x.rounded(), y: button.minY - gap)
         setFrameTopLeftPoint(anchor)
         makeKeyAndOrderFront(nil)
+        openings.send()
         let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         let toggleWindow = togglesOnMouseUp ? buttonWindow : nil
         outsideClick = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self, weak toggleWindow] event in

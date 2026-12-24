@@ -6,6 +6,12 @@ Bottery.xcodeproj/
 .env*
 *.p12
 *.p8
+*.pem
+*.key
+*.pfx
+*.keychain*
+ExportOptions*.plist
+__pycache__/
 *.provisionprofile
 *.mobileprovision
 *.xcarchive/
