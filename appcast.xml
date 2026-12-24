@@ -1,23 +1,31 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?><!-- sparkle-sign-warning:
+<?xml version="1.0" standalone="yes"?><!-- sparkle-sign-warning:
 IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
 --><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
     <channel>
         <title>Bottery</title>
         <sparkle:bundleIdentifier>nu.4z.bottery</sparkle:bundleIdentifier>
         <item>
-            <title>Bottery 0.1.0 Beta 5</title>
-            <pubDate>Wed, 23 Dec 2026 20:19:06 +0000</pubDate>
-            <sparkle:version>5</sparkle:version>
-            <sparkle:shortVersionString>0.1.0</sparkle:shortVersionString>
+            <title>1.0.0</title>
+            <pubDate>Thu, 24 Dec 2026 08:04:36 +0100</pubDate>
+            <sparkle:fullReleaseNotesLink>https://github.com/kaskajp/bottery/releases/tag/v1.0.0</sparkle:fullReleaseNotesLink>
+            <sparkle:version>6</sparkle:version>
+            <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <sparkle:fullReleaseNotesLink>https://github.com/kaskajp/bottery/releases/tag/v0.1.0-beta.5</sparkle:fullReleaseNotesLink>
-            <description><![CDATA[<h3>Bottery 0.1.0 Beta 5</h3>
-<p>Bottery can now check for updates automatically. When a new version appears in the dropdown, click <strong>Update available…</strong> to review it.</p>
-<p>Right-click the Bottery logo inside the dropdown to check manually or turn automatic checks on or off.</p>]]></description>
-            <enclosure url="https://github.com/kaskajp/bottery/releases/download/v0.1.0-beta.5/Bottery-0.1.0-beta.5-universal.zip" type="application/octet-stream" sparkle:edSignature="rhqUI7DmEkdkrW0Trwh9BiLRPPgs6pp6KFQTm2fiGFzEbcV+TINoRXd0vlgbBj3jFXzP9sDGUMq9buzdLRPTCQ==" length="1659687"></enclosure>
+            <description><![CDATA[<h3>Bottery 1.0.0</h3>
+<p><strong>Bottery’s first stable release</strong> puts your remaining Claude Code and ChatGPT Codex usage in the Mac menu bar.</p>
+<ul>
+<li>See each account’s limits and reset countdowns, or pin a combined average to the menu bar.</li>
+<li>Click an account name to rename it. Drag accounts to put them in the order you want.</li>
+<li>Bottery checks for updates automatically. Click the circled up arrow beside Manage Accounts to review an update. It bounces when you open the dropdown unless Reduce Motion is on.</li>
+<li>Choose <strong>Remind Me Later</strong> or <strong>Skip This Version</strong> and the arrow stays available if you change your mind.</li>
+</ul>
+<p><strong>Upgrading from Beta 5?</strong> Click <strong>Update available…</strong> in Bottery, or right-click the logo and choose <strong>Check for Updates…</strong>. For Beta 4 or earlier, quit Bottery and replace the app manually.</p>
+<p>Requires macOS 14 or later. Supports Apple silicon and Intel Macs.</p>
+]]></description>
+            <enclosure url="https://github.com/kaskajp/bottery/releases/download/v1.0.0/Bottery-1.0.0-universal.zip" length="1673902" type="application/octet-stream" sparkle:edSignature="Rx6Oc13bBLwNaQic+gjkln/wZ4aNXB/65KjOPW1ooYVOBnxKnkHIjaf0yRYJnBrUA02n9w3y+f/C9yLUGW+UBA=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: dULthXfcp9K9nQUAqR6LWLfUuoTBljMecIvTmo+oVhn1czt9k14/9CmfxYxL3RP10bl/9DSLew+OvoyXTE2hDQ==
-length: 1651
+edSignature: /tvF1gLptlJqZKZVYBuh3Jfea489ijy5a4ACoYkdeYqJGNrcNE8C0hWyViWUwjM6t6PMuGmkZ2mcCRG5wnerAw==
+length: 2312
 -->
