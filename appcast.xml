@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><!-- sparkle-sign-warning:
+IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>Bottery</title>
+        <sparkle:bundleIdentifier>nu.4z.bottery</sparkle:bundleIdentifier>
+        <item>
+            <title>Bottery 0.1.0 Beta 5</title>
+            <pubDate>Wed, 23 Dec 2026 20:19:06 +0000</pubDate>
+            <sparkle:version>5</sparkle:version>
+            <sparkle:shortVersionString>0.1.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:fullReleaseNotesLink>https://github.com/kaskajp/bottery/releases/tag/v0.1.0-beta.5</sparkle:fullReleaseNotesLink>
+            <description><![CDATA[<h3>Bottery 0.1.0 Beta 5</h3>
+<p>Bottery can now check for updates automatically. When a new version appears in the dropdown, click <strong>Update available…</strong> to review it.</p>
+<p>Right-click the Bottery logo inside the dropdown to check manually or turn automatic checks on or off.</p>]]></description>
+            <enclosure url="https://github.com/kaskajp/bottery/releases/download/v0.1.0-beta.5/Bottery-0.1.0-beta.5-universal.zip" type="application/octet-stream" sparkle:edSignature="rhqUI7DmEkdkrW0Trwh9BiLRPPgs6pp6KFQTm2fiGFzEbcV+TINoRXd0vlgbBj3jFXzP9sDGUMq9buzdLRPTCQ==" length="1659687"></enclosure>
+        </item>
+    </channel>
+</rss><!-- sparkle-signatures:
+edSignature: dULthXfcp9K9nQUAqR6LWLfUuoTBljMecIvTmo+oVhn1czt9k14/9CmfxYxL3RP10bl/9DSLew+OvoyXTE2hDQ==
+length: 1651
+-->
